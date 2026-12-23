@@ -81,6 +81,8 @@ dayjs.extend(weekOfYear);
 export function getDayJsInstance() {
     dayjs.updateLocale('en', {
         weekStart: firstDayIndex.value,
+        // ISO 8601 week numbers: week 1 is the week that contains January 4
+        yearStart: 4,
     });
     return dayjs;
 }

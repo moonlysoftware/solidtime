@@ -253,6 +253,7 @@ test('test that calendar navigation buttons work', async ({ page }) => {
     await goToCalendar(page);
     await expect(page.locator('.fc')).toBeVisible();
     await expect(page.getByTestId('calendar-title')).toContainText('This Week');
+    await expect(page.getByTestId('calendar-title')).toContainText(/W\d{1,2}/);
 
     // Navigate between named periods.
     await page.getByRole('button', { name: 'Previous' }).click();

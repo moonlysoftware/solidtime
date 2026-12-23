@@ -188,6 +188,7 @@ const {
     viewDays,
     rangeLabel,
     monthLabel,
+    weekNumber,
     emitDatesChange,
     handlePrev,
     handleNext,
@@ -866,6 +867,7 @@ function getEventTimeRange(
                 v-if="!hideToolbar"
                 :range-label="rangeLabel"
                 :month-label="monthLabel"
+                :week-number="weekNumber"
                 :active-view="activeView"
                 :settings="calendarSettings"
                 @prev="handlePrev"

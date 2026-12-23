@@ -6,6 +6,7 @@ import type { CalendarSettings } from './calendarSettings';
 defineProps<{
     rangeLabel: string;
     monthLabel: string;
+    weekNumber: number;
     activeView: string;
     settings: CalendarSettings;
 }>();
@@ -29,6 +30,7 @@ const emit = defineEmits<{
         <div class="flex items-center gap-1">
             <DateRangeNavigator
                 :label="rangeLabel"
+                :secondary-label="`W${weekNumber}`"
                 trigger-test-id="calendar-title"
                 trigger-aria-label="today"
                 @previous="emit('prev')"

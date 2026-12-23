@@ -49,6 +49,8 @@ export function useCalendarNavigation(callbacks: {
         return getMonthRangeLabel(days[0]!, days[days.length - 1]!);
     });
 
+    const weekNumber = computed(() => viewDays.value[0]!.week());
+
     function emitDatesChange() {
         const days = viewDays.value;
         if (days.length === 0) return;
@@ -96,6 +98,7 @@ export function useCalendarNavigation(callbacks: {
         viewDays,
         rangeLabel,
         monthLabel,
+        weekNumber,
         emitDatesChange,
         handlePrev,
         handleNext,
