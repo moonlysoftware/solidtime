@@ -70,7 +70,8 @@ export type CreateTagBody = ZodiosBodyByAlias<SolidTimeApi, 'createTag'>;
 export type UpdateTagBody = ZodiosBodyByAlias<SolidTimeApi, 'updateTag'>;
 
 export type ImportType = ZodiosResponseByAlias<SolidTimeApi, 'getImporters'>['data'][0];
-export type ImportReport = ZodiosResponseByAlias<SolidTimeApi, 'importData'>;
+export type Import = ZodiosResponseByAlias<SolidTimeApi, 'getImport'>['data'];
+export type ImportReport = NonNullable<Import['report']>;
 
 export type ReportingResponse = ZodiosResponseByAlias<SolidTimeApi, 'getAggregatedTimeEntries'>;
 
@@ -99,7 +100,7 @@ export type MyMemberships = ZodiosResponseByAlias<SolidTimeApi, 'getMyMembership
 
 export type MyMembership = MyMemberships[0];
 
-export type OrganizationExportResponse = ZodiosResponseByAlias<SolidTimeApi, 'exportOrganization'>;
+export type Export = ZodiosResponseByAlias<SolidTimeApi, 'getExport'>['data'];
 
 export type ReportIndexResponse = ZodiosResponseByAlias<SolidTimeApi, 'getReports'>;
 
@@ -148,6 +149,6 @@ export type UpdateUserBody = ZodiosBodyByAlias<SolidTimeApi, 'updateUser'>;
 export type DeleteUserBody = ZodiosBodyByAlias<SolidTimeApi, 'deleteUser'>;
 export type DeleteOrganizationBody = ZodiosBodyByAlias<SolidTimeApi, 'deleteOrganization'>;
 
-const api = createApiClient('/api', { validate: 'none' });
+const api: ReturnType<typeof createApiClient> = createApiClient('/api', { validate: 'none' });
 
 export { createApiClient, api };

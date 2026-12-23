@@ -53,6 +53,7 @@ class SolidtimeImporter extends DefaultImporter
             if (! file_exists($temporaryDirectory->path('clients.csv'))) {
                 throw new ImportException('File "clients.csv" missing in ZIP');
             }
+            $this->checkFileUtf8($temporaryDirectory->path('clients.csv'), 'clients.csv');
             $clientsReader = Reader::createFromPath($temporaryDirectory->path('clients.csv'));
             $clientsReader->setHeaderOffset(0);
             $clientsReader->setDelimiter(',');
@@ -62,6 +63,7 @@ class SolidtimeImporter extends DefaultImporter
             if (! file_exists($temporaryDirectory->path('members.csv'))) {
                 throw new ImportException('File "members.csv" missing in ZIP');
             }
+            $this->checkFileUtf8($temporaryDirectory->path('members.csv'), 'members.csv');
             $membersReader = Reader::createFromPath($temporaryDirectory->path('members.csv'));
             $membersReader->setHeaderOffset(0);
             $membersReader->setDelimiter(',');
@@ -71,6 +73,7 @@ class SolidtimeImporter extends DefaultImporter
             if (! file_exists($temporaryDirectory->path('organization_invitations.csv'))) {
                 throw new ImportException('File "organization_invitations.csv" missing in ZIP');
             }
+            $this->checkFileUtf8($temporaryDirectory->path('organization_invitations.csv'), 'organization_invitations.csv');
             $organizationInvitationsReader = Reader::createFromPath($temporaryDirectory->path('organization_invitations.csv'));
             $organizationInvitationsReader->setHeaderOffset(0);
             $organizationInvitationsReader->setDelimiter(',');
@@ -80,6 +83,7 @@ class SolidtimeImporter extends DefaultImporter
             if (! file_exists($temporaryDirectory->path('project_members.csv'))) {
                 throw new ImportException('File "project_members.csv" missing in ZIP');
             }
+            $this->checkFileUtf8($temporaryDirectory->path('project_members.csv'), 'project_members.csv');
             $projectMembersReader = Reader::createFromPath($temporaryDirectory->path('project_members.csv'));
             $projectMembersReader->setHeaderOffset(0);
             $projectMembersReader->setDelimiter(',');
@@ -89,6 +93,7 @@ class SolidtimeImporter extends DefaultImporter
             if (! file_exists($temporaryDirectory->path('projects.csv'))) {
                 throw new ImportException('File "projects.csv" missing in ZIP');
             }
+            $this->checkFileUtf8($temporaryDirectory->path('projects.csv'), 'projects.csv');
             $projectsReader = Reader::createFromPath($temporaryDirectory->path('projects.csv'));
             $projectsReader->setHeaderOffset(0);
             $projectsReader->setDelimiter(',');
@@ -98,6 +103,7 @@ class SolidtimeImporter extends DefaultImporter
             if (! file_exists($temporaryDirectory->path('tags.csv'))) {
                 throw new ImportException('File "tags.csv" missing in ZIP');
             }
+            $this->checkFileUtf8($temporaryDirectory->path('tags.csv'), 'tags.csv');
             $tagsReader = Reader::createFromPath($temporaryDirectory->path('tags.csv'));
             $tagsReader->setHeaderOffset(0);
             $tagsReader->setDelimiter(',');
@@ -107,6 +113,7 @@ class SolidtimeImporter extends DefaultImporter
             if (! file_exists($temporaryDirectory->path('tasks.csv'))) {
                 throw new ImportException('File "tasks.csv" missing in ZIP');
             }
+            $this->checkFileUtf8($temporaryDirectory->path('tasks.csv'), 'tasks.csv');
             $tasksReader = Reader::createFromPath($temporaryDirectory->path('tasks.csv'));
             $tasksReader->setHeaderOffset(0);
             $tasksReader->setDelimiter(',');
@@ -116,6 +123,7 @@ class SolidtimeImporter extends DefaultImporter
             if (! file_exists($temporaryDirectory->path('time_entries.csv'))) {
                 throw new ImportException('File "time_entries.csv" missing in ZIP');
             }
+            $this->checkFileUtf8($temporaryDirectory->path('time_entries.csv'), 'time_entries.csv');
             $timeEntriesReader = Reader::createFromPath($temporaryDirectory->path('time_entries.csv'));
             $timeEntriesReader->setHeaderOffset(0);
             $timeEntriesReader->setDelimiter(',');
@@ -140,7 +148,7 @@ class SolidtimeImporter extends DefaultImporter
 
             foreach ($membersReader as $member) {
                 $userId = $this->userImportHelper->getKey([
-                    'email' => $member['email'],
+                    'email' => $this->validateEmail($member['email'], 'email'),
                 ], [
                     'name' => $member['name'],
                     'timezone' => 'UTC',
@@ -160,7 +168,7 @@ class SolidtimeImporter extends DefaultImporter
                 if ($project['client_id'] !== '') {
                     $clientId = $this->clientImportHelper->getKeyByExternalIdentifier($project['client_id']);
                     if ($clientId === null) {
-                        throw new Exception('Client does not exist');
+                        throw new ImportException('Project references a client that does not exist in the import');
                     }
                 }
 
@@ -183,8 +191,17 @@ class SolidtimeImporter extends DefaultImporter
 
             foreach ($projectMembersReader as $projectMember) {
                 $userId = $this->userImportHelper->getKeyByExternalIdentifier($projectMember['user_id']);
+                if ($userId === null) {
+                    throw new ImportException('Project member references a user that does not exist in the import');
+                }
                 $memberId = $this->memberImportHelper->getKeyByExternalIdentifier($projectMember['member_id']);
+                if ($memberId === null) {
+                    throw new ImportException('Project member references a member that does not exist in the import');
+                }
                 $projectId = $this->projectImportHelper->getKeyByExternalIdentifier($projectMember['project_id']);
+                if ($projectId === null) {
+                    throw new ImportException('Project member references a project that does not exist in the import');
+                }
                 $this->projectMemberImportHelper->getKey([
                     'project_id' => $projectId,
                     'member_id' => $memberId,
@@ -197,7 +214,7 @@ class SolidtimeImporter extends DefaultImporter
             foreach ($tasksReader as $task) {
                 $projectId = $this->projectImportHelper->getKeyByExternalIdentifier($task['project_id']);
                 if ($projectId === null) {
-                    throw new Exception('Project does not exist');
+                    throw new ImportException('Task references a project that does not exist in the import');
                 }
                 $this->checkTaskNameLength($task['name']);
                 $this->taskImportHelper->getKey([
@@ -224,12 +241,8 @@ class SolidtimeImporter extends DefaultImporter
                     throw new ImportException('Time entry references a member that does not exist in the import');
                 }
                 $member = $this->memberImportHelper->getModelById($memberId);
-                $clientId = null;
-                if ($timeEntryRow['client_id'] !== '') {
-                    $clientId = $this->clientImportHelper->getKeyByExternalIdentifier($timeEntryRow['client_id']);
-                    if ($clientId === null) {
-                        throw new ImportException('Time entry references a client that does not exist in the import');
-                    }
+                if ($timeEntryRow['client_id'] !== '' && $this->clientImportHelper->getKeyByExternalIdentifier($timeEntryRow['client_id']) === null) {
+                    throw new ImportException('Time entry references a client that does not exist in the import');
                 }
                 $project = null;
                 $projectId = null;
@@ -259,7 +272,7 @@ class SolidtimeImporter extends DefaultImporter
                 $timeEntry->member_id = $memberId;
                 $timeEntry->task_id = $taskId;
                 $timeEntry->project_id = $projectId;
-                $timeEntry->client_id = $clientId;
+                $timeEntry->client_id = $project?->client_id;
                 $timeEntry->organization_id = $this->organization->id;
                 if (strlen($timeEntryRow['description']) > 5000) {
                     throw new ImportException('Time entry description is too long');
@@ -324,6 +337,9 @@ class SolidtimeImporter extends DefaultImporter
                     $member,
                     $this->organization
                 );
+                if ($this->skipIfAlreadyExists($timeEntry)) {
+                    continue;
+                }
                 $timeEntry->save();
                 $this->timeEntriesCreated++;
             }
@@ -337,7 +353,7 @@ class SolidtimeImporter extends DefaultImporter
             throw $exception;
         } catch (Exception $exception) {
             report($exception);
-            throw new ImportException('Unknown error');
+            throw new ImportException('Unknown error', previous: $exception);
         } finally {
             $temporaryDirectory?->delete();
             $temporaryDirectoryZip?->delete();

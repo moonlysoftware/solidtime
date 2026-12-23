@@ -9,9 +9,12 @@ use App\Enums\Weekday;
 use App\Models\Concerns\CustomAuditable;
 use App\Models\Concerns\HasUuids;
 use App\Models\Passport\Token;
+use App\Service\AuthenticationContract;
+use App\Service\WhitelabelContract;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -24,6 +27,9 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Laravel\Fortify\Contracts\TwoFactorAuthenticationProvider;
+use Laravel\Fortify\Fortify;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Passport\AuthCode;
 use Laravel\Passport\Contracts\OAuthenticatable;
@@ -41,6 +47,7 @@ use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
  * @property string|null $two_factor_secret
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
+ * @property Carbon|null $sessions_invalidated_at
  * @property string $timezone
  * @property bool $is_placeholder
  * @property Weekday $week_start
@@ -108,6 +115,7 @@ class User extends Authenticatable implements AuditableContract, FilamentUser, M
         'email' => 'string',
         'pending_email' => 'string',
         'email_verified_at' => 'datetime',
+        'sessions_invalidated_at' => 'datetime',
         'is_admin' => 'boolean',
         'is_placeholder' => 'boolean',
         'week_start' => Weekday::class,
@@ -160,11 +168,56 @@ class User extends Authenticatable implements AuditableContract, FilamentUser, M
         return 'https://ui-avatars.com/api/?name='.urlencode($name).'&color=7F9CF5&background=EBF4FF';
     }
 
-    public function canAccessPanel(Panel $panel): bool
+    /**
+     * Get the two factor authentication QR code URL.
+     * Overrides the Fortify default, so authenticator apps show the whitelabel name instead of APP_NAME as issuer.
+     */
+    public function twoFactorQrCodeUrl(): string
+    {
+        return app(TwoFactorAuthenticationProvider::class)->qrCodeUrl(
+            app(WhitelabelContract::class)->getName(),
+            $this->{Fortify::username()},
+            Fortify::currentEncrypter()->decrypt($this->two_factor_secret)
+        );
+    }
+
+    public function isSuperAdmin(): bool
     {
         return $this->is_placeholder === false
-            && in_array($this->email, config('auth.super_admins', []), true)
+            && in_array(Str::lower($this->email), config()->array('auth.super_admins'), true)
             && $this->hasVerifiedEmail();
+    }
+
+    /**
+     * Sends the reset link, unless the user may not use a password. The unsent token stays, so Fortify throttles
+     * them like everyone else and doesn't reveal SSO-only accounts; ResetUserPassword refuses it anyway.
+     */
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        if (! app(AuthenticationContract::class)->isPasswordLoginAllowed($this)) {
+            return;
+        }
+
+        $this->notify(new ResetPassword($token));
+    }
+
+    /**
+     * Passwordless (SSO-only) users have no hash; Laravel rejects remember-me cookies of users without one, so
+     * they get an empty string, which no password ever matches.
+     */
+    public function getAuthPassword(): string
+    {
+        return is_string($this->password) ? $this->password : '';
+    }
+
+    public function hasLocalPassword(): bool
+    {
+        return is_string($this->password) && $this->password !== '';
+    }
+
+    public function canAccessPanel(Panel $panel): bool
+    {
+        return $this->isSuperAdmin();
     }
 
     public function isMemberOfOrganization(Organization $organization): bool

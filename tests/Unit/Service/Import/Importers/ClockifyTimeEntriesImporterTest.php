@@ -60,7 +60,7 @@ class ClockifyTimeEntriesImporterTest extends ImporterTestAbstract
 
         // Assert
         $testScenario = $this->checkTestScenarioAfterImportExcludingTimeEntries(false, true);
-        $this->checkTimeEntries($testScenario, false, true);
+        $this->checkTimeEntries($testScenario, true);
         $this->assertSame(2, $report->timeEntriesCreated);
         $this->assertSame(2, $report->tagsCreated);
         $this->assertSame(1, $report->tasksCreated);
@@ -94,7 +94,7 @@ class ClockifyTimeEntriesImporterTest extends ImporterTestAbstract
         $this->assertSame(1, $report->clientsCreated);
     }
 
-    public function test_import_of_test_file_twice_succeeds(): void
+    public function test_import_of_test_file_twice_skips_existing_time_entries(): void
     {
         // Arrange
         $organization = Organization::factory()->create();
@@ -112,8 +112,9 @@ class ClockifyTimeEntriesImporterTest extends ImporterTestAbstract
 
         // Assert
         $testScenario = $this->checkTestScenarioAfterImportExcludingTimeEntries();
-        $this->checkTimeEntries($testScenario, true);
-        $this->assertSame(2, $report->timeEntriesCreated);
+        $this->checkTimeEntries($testScenario);
+        $this->assertSame(0, $report->timeEntriesCreated);
+        $this->assertSame(2, $report->timeEntriesSkipped);
         $this->assertSame(0, $report->tagsCreated);
         $this->assertSame(0, $report->tasksCreated);
         $this->assertSame(0, $report->usersCreated);
@@ -277,5 +278,30 @@ class ClockifyTimeEntriesImporterTest extends ImporterTestAbstract
             $this->assertFalse($timeEntry->billable);
             $this->assertNull($timeEntry->billable_rate);
         }
+    }
+
+    public function test_import_fails_if_email_is_invalid(): void
+    {
+        // Arrange
+        $organization = Organization::factory()->create();
+        $timezone = 'Europe/Vienna';
+        $importer = new ClockifyTimeEntriesImporter;
+        $importer->init($organization);
+        $data = <<<'CSV'
+        "Project","Client","Description","Task","User","Group","Email","Tags","Billable","Start Date","Start Time","End Date","End Time","Duration (h)","Duration (decimal)","Billable Rate (USD)","Billable Amount (USD)"
+        "Project","Client","Working hard","","Ivanna","","","","Yes","03/04/2024","10:00:00 AM","03/04/2024","10:30:00 AM","00:30:00","0.50","0.00","0.00"
+        CSV;
+
+        // Act
+        try {
+            $importer->importData($data, $timezone);
+        } catch (ImportException $e) {
+            // Assert
+            $this->assertSame('Value of Email ("") is not a valid email address', $e->getMessage());
+            $this->assertSame(0, TimeEntry::query()->count());
+
+            return;
+        }
+        $this->fail();
     }
 }

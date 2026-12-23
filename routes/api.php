@@ -42,6 +42,7 @@ Route::prefix('v1')->name('v1.')->group(static function (): void {
     Route::middleware([
         'auth:api',
         'verified',
+        'check-organization-member',
     ])->group(static function (): void {
         // Organization routes
         Route::name('organizations.')->group(static function (): void {
@@ -127,7 +128,6 @@ Route::prefix('v1')->name('v1.')->group(static function (): void {
 
         Route::name('users.time-entries.')->group(static function (): void {
             Route::get('/users/me/time-entries/active', [UserTimeEntryController::class, 'myActive'])->name('my-active');
-            Route::get('/users/me/time-entries', [UserTimeEntryController::class, 'my'])->name('my'); // TODO
         });
 
         // Report routes
@@ -187,13 +187,18 @@ Route::prefix('v1')->name('v1.')->group(static function (): void {
 
         // Import routes
         Route::name('import.')->prefix('/organizations/{organization}')->group(static function (): void {
-            Route::get('/importers', [ImportController::class, 'index'])->name('index');
+            Route::get('/importers', [ImportController::class, 'importers'])->name('importers');
             Route::post('/import', [ImportController::class, 'import'])->name('import')->middleware('check-organization-blocked');
+            Route::get('/imports', [ImportController::class, 'index'])->name('imports.index');
+            Route::get('/imports/{import}', [ImportController::class, 'show'])->name('imports.show');
         });
 
         // Export routes
         Route::name('export.')->prefix('/organizations/{organization}')->group(static function (): void {
             Route::post('/export', [ExportController::class, 'export'])->name('export');
+            Route::get('/exports', [ExportController::class, 'index'])->name('exports.index');
+            Route::get('/exports/{export}', [ExportController::class, 'show'])->name('exports.show');
+            Route::get('/exports/{export}/download', [ExportController::class, 'download'])->name('exports.download');
         });
 
     });

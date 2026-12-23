@@ -12,12 +12,16 @@ use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\Tag;
 use App\Models\Task;
+use App\Models\TimeEntry;
 use App\Models\User;
 use App\Service\BillableRateService;
 use App\Service\ColorService;
 use App\Service\Import\ImportDatabaseHelper;
+use App\Service\Import\TimeEntryDeduplicator;
 use App\Service\TimezoneService;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Override;
 
 abstract class DefaultImporter implements ImporterContract
@@ -58,6 +62,10 @@ abstract class DefaultImporter implements ImporterContract
 
     protected int $timeEntriesCreated;
 
+    protected int $timeEntriesSkipped;
+
+    protected TimeEntryDeduplicator $timeEntryDeduplicator;
+
     protected ColorService $colorService;
 
     protected TimezoneService $timezoneService;
@@ -88,6 +96,12 @@ abstract class DefaultImporter implements ImporterContract
             /** @var Builder<User> $builder */
             return $builder->belongsToOrganization($this->organization);
         }, null, validate: [
+            'email' => [
+                'required',
+                'string',
+                'max:255',
+                'email:rfc,strict',
+            ],
             'name' => [
                 'required',
                 'max:255',
@@ -197,8 +211,26 @@ abstract class DefaultImporter implements ImporterContract
             ],
         ]);
         $this->timeEntriesCreated = 0;
+        $this->timeEntriesSkipped = 0;
+        $this->timeEntryDeduplicator = new TimeEntryDeduplicator($organization->getKey());
         $this->colorService = app(ColorService::class);
         $this->timezoneService = app(TimezoneService::class);
+    }
+
+    /**
+     * Uses the same rule as registration and invitations, so every email the app accepts can be re-imported.
+     * The value is lowercased (not trimmed), so it matches existing users exactly as stored.
+     *
+     * @throws ImportException
+     */
+    protected function validateEmail(mixed $email, string $field): string
+    {
+        $email = is_string($email) ? Str::lower($email) : '';
+        if (Validator::make(['email' => $email], ['email' => ['required', 'email:rfc,strict']])->fails()) {
+            throw new ImportException('Value of '.$field.' ("'.$email.'") is not a valid email address');
+        }
+
+        return $email;
     }
 
     /**
@@ -211,6 +243,52 @@ abstract class DefaultImporter implements ImporterContract
         }
     }
 
+    /**
+     * @throws ImportException
+     */
+    protected function checkUtf8(string $data, string $fileName = 'The file'): void
+    {
+        if (! mb_check_encoding($data, 'UTF-8')) {
+            throw new ImportException($fileName.' is not UTF-8 encoded, please export or save it as UTF-8 and try again');
+        }
+    }
+
+    /**
+     * Checks the file line by line, so large files are not loaded into memory at once. A line break is a single byte
+     * that never occurs inside a multibyte UTF-8 character, so splitting at line breaks is safe.
+     *
+     * @throws ImportException
+     */
+    protected function checkFileUtf8(string $path, string $fileName): void
+    {
+        $handle = fopen($path, 'rb');
+        if ($handle === false) {
+            throw new ImportException('File "'.$fileName.'" can not be opened');
+        }
+        try {
+            while (($line = fgets($handle)) !== false) {
+                $this->checkUtf8($line, 'File "'.$fileName.'"');
+            }
+        } finally {
+            fclose($handle);
+        }
+    }
+
+    /**
+     * Returns true if an equal time entry already exists in the organization, for example because the same data was
+     * imported before. The time entry is counted as skipped and should not be saved.
+     */
+    protected function skipIfAlreadyExists(TimeEntry $timeEntry): bool
+    {
+        if ($this->timeEntryDeduplicator->claimExisting($timeEntry)) {
+            $this->timeEntriesSkipped++;
+
+            return true;
+        }
+
+        return false;
+    }
+
     #[Override]
     public function getReport(): ReportDto
     {
@@ -219,6 +297,7 @@ abstract class DefaultImporter implements ImporterContract
             projectsCreated: $this->projectImportHelper->getCreatedCount(),
             tasksCreated: $this->taskImportHelper->getCreatedCount(),
             timeEntriesCreated: $this->timeEntriesCreated,
+            timeEntriesSkipped: $this->timeEntriesSkipped,
             tagsCreated: $this->tagImportHelper->getCreatedCount(),
             usersCreated: $this->userImportHelper->getCreatedCount(),
         );

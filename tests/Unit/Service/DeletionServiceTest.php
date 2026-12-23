@@ -6,10 +6,13 @@ namespace Tests\Unit\Service;
 
 use App\Enums\Role;
 use App\Events\BeforeOrganizationDeletion;
+use App\Events\BeforeUserDeletion;
 use App\Exceptions\Api\CanNotDeleteUserWhoIsOwnerOfOrganizationWithMultipleMembers;
 use App\Models\Audit;
 use App\Models\Client;
+use App\Models\Export;
 use App\Models\Goal;
+use App\Models\Import;
 use App\Models\Member;
 use App\Models\Organization;
 use App\Models\Passport\Client as PassportClient;
@@ -43,7 +46,9 @@ class DeletionServiceTest extends TestCaseWithDatabase
         parent::setUp();
         Event::fake([
             BeforeOrganizationDeletion::class,
+            BeforeUserDeletion::class,
         ]);
+        Storage::fake(config('filesystems.private'));
         $this->deletionService = app(DeletionService::class);
     }
 
@@ -62,7 +67,9 @@ class DeletionServiceTest extends TestCaseWithDatabase
      *     timeEntries: Collection<TimeEntry>,
      *     owner: User,
      *     reports: Collection<Report>,
-     *     goals: Collection<Goal>
+     *     goals: Collection<Goal>,
+     *     imports: Collection<Import>,
+     *     exports: Collection<Export>
      * }
      */
     private function createOrganizationWithAllRelations(): object
@@ -111,6 +118,20 @@ class DeletionServiceTest extends TestCaseWithDatabase
         $goal2 = Goal::factory()->forMember($memberEmployee)->create();
         $goals = collect([$goal1, $goal2]);
 
+        $importWithFile = Import::factory()->forOrganization($organization)->forUser($userOwner)->completed()->create([
+            'file_path' => 'import/'.$organization->getKey().'/'.Str::uuid(),
+        ]);
+        Storage::disk(config('filesystems.private'))->put($importWithFile->file_path, 'import data');
+        $importWithoutFile = Import::factory()->forOrganization($organization)->forUser($userEmployee)->failed()->create();
+        $imports = collect([$importWithFile, $importWithoutFile]);
+
+        $exportWithFile = Export::factory()->forOrganization($organization)->forUser($userOwner)->completed()->create([
+            'file_path' => 'exports/'.$organization->getKey().'/'.Str::uuid().'.zip',
+        ]);
+        Storage::disk(config('filesystems.private'))->put($exportWithFile->file_path, 'export data');
+        $exportWithoutFile = Export::factory()->forOrganization($organization)->forUser($userEmployee)->failed()->create();
+        $exports = collect([$exportWithFile, $exportWithoutFile]);
+
         $timeEntries = TimeEntry::factory()->forOrganization($organization)->forMember($memberOwner)->createMany(2);
         $timeEntriesWithTask = TimeEntry::factory()->forTask($task1)->forOrganization($organization)->forMember($memberEmployee)->createMany(2);
         $timeEntriesWithProject = TimeEntry::factory()->forProject($projectWithClient)->forOrganization($organization)->forMember($memberPlaceholder)->createMany(2);
@@ -128,6 +149,8 @@ class DeletionServiceTest extends TestCaseWithDatabase
             'owner' => $userOwner,
             'reports' => $reports,
             'goals' => $goals,
+            'imports' => $imports,
+            'exports' => $exports,
         ];
     }
 
@@ -145,6 +168,10 @@ class DeletionServiceTest extends TestCaseWithDatabase
         $this->assertSame(0, Task::query()->whereBelongsTo($organization, 'organization')->count());
         $this->assertSame(0, Report::query()->whereBelongsTo($organization, 'organization')->count());
         $this->assertSame(0, Goal::query()->whereBelongsTo($organization, 'organization')->count());
+        $this->assertSame(0, Import::query()->whereBelongsTo($organization, 'organization')->count());
+        $this->assertSame([], Storage::disk(config('filesystems.private'))->allFiles('import/'.$organization->getKey()));
+        $this->assertSame(0, Export::query()->whereBelongsTo($organization, 'organization')->count());
+        $this->assertSame([], Storage::disk(config('filesystems.private'))->allFiles('exports/'.$organization->getKey()));
         $this->assertSame(0, TimeEntry::query()->whereBelongsTo($organization, 'organization')->count());
     }
 
@@ -159,6 +186,10 @@ class DeletionServiceTest extends TestCaseWithDatabase
         $this->assertSame(2, Task::query()->whereBelongsTo($organization, 'organization')->count());
         $this->assertSame(2, Report::query()->whereBelongsTo($organization, 'organization')->count());
         $this->assertSame(2, Goal::query()->whereBelongsTo($organization, 'organization')->count());
+        $this->assertSame(2, Import::query()->whereBelongsTo($organization, 'organization')->count());
+        $this->assertCount(1, Storage::disk(config('filesystems.private'))->allFiles('import/'.$organization->getKey()));
+        $this->assertSame(2, Export::query()->whereBelongsTo($organization, 'organization')->count());
+        $this->assertCount(1, Storage::disk(config('filesystems.private'))->allFiles('exports/'.$organization->getKey()));
         $this->assertSame($specialCase ? 7 : 6, TimeEntry::query()->whereBelongsTo($organization, 'organization')->count());
     }
 
@@ -255,6 +286,7 @@ class DeletionServiceTest extends TestCaseWithDatabase
             // Assert
             $this->assertTrue(true);
         }
+        Event::assertNotDispatched(BeforeUserDeletion::class);
     }
 
     public function test_delete_user_rolls_back_on_error_if_transaction_is_active(): void
@@ -312,6 +344,7 @@ class DeletionServiceTest extends TestCaseWithDatabase
         $this->deletionService->deleteUser($user);
 
         // Assert
+        Event::assertDispatched(fn (BeforeUserDeletion $event): bool => $event->user->is($user), 1);
         $this->assertDatabaseMissing(User::class, [
             'id' => $user->getKey(),
         ]);

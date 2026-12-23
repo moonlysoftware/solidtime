@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use App\Service\BillingContract;
+use App\Service\WhitelabelContract;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Middleware;
 use Nwidart\Modules\Facades\Module;
+use STS\FilamentImpersonate\ImpersonateManager;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -27,6 +30,14 @@ class HandleInertiaRequests extends Middleware
      */
     public function version(Request $request): ?string
     {
+        // The parent hashes ASSET_URL when it is set, and that URL stays the same from release to release,
+        // so open tabs would never be told to reload and would ask for chunks that no longer exist.
+        $manifest = public_path('build/manifest.json');
+        $manifestHash = file_exists($manifest) ? hash_file('xxh128', $manifest) : false;
+        if ($manifestHash !== false) {
+            return $manifestHash;
+        }
+
         return parent::version($request);
     }
 
@@ -54,6 +65,17 @@ class HandleInertiaRequests extends Middleware
             'has_invoicing_extension' => $hasInvoicing,
             'has_services_extension' => $hasServices,
             'has_goals_extension' => $hasGoals,
+            // Once prop: resolved on full page loads only, the client keeps it for the following Inertia visits
+            'whitelabel' => Inertia::once(function (): array {
+                /** @var WhitelabelContract $whitelabel */
+                $whitelabel = app(WhitelabelContract::class);
+
+                return [
+                    'name' => $whitelabel->getName(),
+                    'logo_url' => $whitelabel->getWebLogoUrl(),
+                    'dark_logo_url' => $whitelabel->getDarkLogoUrl(),
+                ];
+            }),
             'billing' => $currentOrganization !== null ? [
                 'has_subscription' => $billing->hasSubscription($currentOrganization),
                 'has_trial' => $billing->hasTrial($currentOrganization),
@@ -62,6 +84,7 @@ class HandleInertiaRequests extends Middleware
                 'goal_limit' => $billing->getGoalLimit($currentOrganization),
                 'can_use_billable_rates' => $billing->canUseBillableRates($currentOrganization),
             ] : null,
+            'is_impersonating' => app(ImpersonateManager::class)->isImpersonating(),
             'flash' => [
                 'message' => fn () => $request->session()->get('message'),
                 'bannerText' => fn () => $request->session()->get('bannerText'),

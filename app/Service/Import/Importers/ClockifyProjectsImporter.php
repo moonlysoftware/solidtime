@@ -20,6 +20,7 @@ class ClockifyProjectsImporter extends DefaultImporter
     public function importData(string $data, string $timezone): void
     {
         try {
+            $this->checkUtf8($data);
             $reader = Reader::createFromString($data);
             $reader->setHeaderOffset(0);
             $reader->setDelimiter(',');
@@ -67,10 +68,10 @@ class ClockifyProjectsImporter extends DefaultImporter
         } catch (ImportException $exception) {
             throw $exception;
         } catch (CsvException $exception) {
-            throw new ImportException('Invalid CSV data');
+            throw new ImportException('Invalid CSV data', previous: $exception);
         } catch (Exception $exception) {
             report($exception);
-            throw new ImportException('Unknown error');
+            throw new ImportException('Unknown error', previous: $exception);
         }
     }
 
