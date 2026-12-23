@@ -12,6 +12,7 @@ use App\Models\Organization;
 use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\TimeEntry;
+use App\Models\User;
 use App\Service\Import\Importers\DefaultImporter;
 use App\Service\Import\Importers\ImportException;
 use App\Service\Import\Importers\SolidtimeImporter;
@@ -94,7 +95,7 @@ class SolidtimeImporterTest extends ImporterTestAbstract
         $queryLog = DB::getQueryLog();
 
         // Assert
-        $this->assertCount(25, $queryLog);
+        $this->assertCount(27, $queryLog);
         $testScenario = $this->checkTestScenarioAfterImportExcludingTimeEntries(true);
         $this->checkTimeEntries($testScenario);
         $this->assertSame(2, $report->timeEntriesCreated);
@@ -206,6 +207,28 @@ class SolidtimeImporterTest extends ImporterTestAbstract
         $this->fail();
     }
 
+    public function test_import_throws_exception_if_project_member_references_member_that_does_not_exist(): void
+    {
+        // Arrange
+        $zipPath = $this->createTestZip('solidtime_import_test_missing_project_member_member');
+        $timezone = 'Europe/Vienna';
+        $organization = Organization::factory()->create();
+        $importer = new SolidtimeImporter;
+        $importer->init($organization);
+        $data = file_get_contents($zipPath);
+
+        // Act
+        try {
+            $importer->importData($data, $timezone);
+        } catch (Exception $e) {
+            $this->assertInstanceOf(ImportException::class, $e);
+            $this->assertSame('Project member references a member that does not exist in the import', $e->getMessage());
+
+            return;
+        }
+        $this->fail();
+    }
+
     public function test_import_skips_running_time_entries(): void
     {
         // Arrange
@@ -231,7 +254,7 @@ class SolidtimeImporterTest extends ImporterTestAbstract
         $this->assertNull(TimeEntry::query()->where('description', 'Still running')->first());
     }
 
-    public function test_import_of_test_file_twice_succeeds(): void
+    public function test_import_of_test_file_twice_skips_existing_time_entries(): void
     {
         // Arrange
         $zipPath = $this->createTestZip('solidtime_import_test_1');
@@ -258,8 +281,9 @@ class SolidtimeImporterTest extends ImporterTestAbstract
         // Assert
         $this->assertCount(13, $queryLog);
         $testScenario = $this->checkTestScenarioAfterImportExcludingTimeEntries(true);
-        $this->checkTimeEntries($testScenario, true);
-        $this->assertSame(2, $report->timeEntriesCreated);
+        $this->checkTimeEntries($testScenario);
+        $this->assertSame(0, $report->timeEntriesCreated);
+        $this->assertSame(2, $report->timeEntriesSkipped);
         $this->assertSame(0, $report->tagsCreated);
         $this->assertSame(0, $report->tasksCreated);
         $this->assertSame(0, $report->usersCreated);
@@ -291,6 +315,61 @@ class SolidtimeImporterTest extends ImporterTestAbstract
         } catch (ImportException $e) {
             // Assert
             $this->assertSame('End date ("2024-03-04T08:23:52Z") is before start date ("2024-03-04T09:23:52Z")', $e->getMessage());
+
+            return;
+        }
+        $this->fail();
+    }
+
+    public function test_import_fails_if_csv_file_in_zip_is_not_utf8_encoded(): void
+    {
+        // Arrange
+        $organization = Organization::factory()->create();
+        $timezone = 'Europe/Vienna';
+        $zipPath = $this->createTestZip('solidtime_import_test_1');
+        $zip = new ZipArchive;
+        $zip->open($zipPath);
+        $timeEntries = $zip->getFromName('time_entries.csv');
+        $zip->addFromString('time_entries.csv', $timeEntries."\xE9\n");
+        $zip->close();
+        $importer = new SolidtimeImporter;
+        $importer->init($organization);
+        $data = file_get_contents($zipPath);
+
+        // Act
+        try {
+            $importer->importData($data, $timezone);
+        } catch (ImportException $e) {
+            // Assert
+            $this->assertSame('File "time_entries.csv" is not UTF-8 encoded, please export or save it as UTF-8 and try again', $e->getMessage());
+            $this->assertSame(0, TimeEntry::query()->count());
+
+            return;
+        }
+        $this->fail();
+    }
+
+    public function test_import_fails_if_member_has_no_email(): void
+    {
+        // Arrange
+        $zipPath = $this->createTestZip('solidtime_import_test_1');
+        $zip = new ZipArchive;
+        $zip->open($zipPath);
+        $zip->addFromString('members.csv', "id,user_id,name,email,organization_id,billable_rate,role,created_at,updated_at\n".
+            '06e6e605-86bd-417b-b75d-02f671e5d520,0446cdd8-3ad1-43d6-9231-9e0dc4eeb71c,"Ivanna",,ee5a8cd6-312f-4ae6-b044-e2014f09ecc2,,admin,2024-08-22T10:36:48Z,2024-08-22T10:36:48Z');
+        $zip->close();
+        $organization = Organization::factory()->create();
+        $importer = new SolidtimeImporter;
+        $importer->init($organization);
+        $data = file_get_contents($zipPath);
+
+        // Act
+        try {
+            $importer->importData($data, 'Europe/Vienna');
+        } catch (ImportException $e) {
+            // Assert
+            $this->assertSame('Value of email ("") is not a valid email address', $e->getMessage());
+            $this->assertSame(0, User::query()->where('name', '=', 'Ivanna')->count());
 
             return;
         }

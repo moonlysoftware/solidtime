@@ -9,6 +9,7 @@ use App\Enums\TimeEntryType;
 use App\Models\Goal;
 use App\Models\Member;
 use App\Models\Organization;
+use App\Models\OrganizationInvitation;
 use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\TimeEntry;
@@ -368,6 +369,52 @@ class MemberServiceTest extends TestCaseWithDatabase
         $this->assertDatabaseHas(Goal::class, ['id' => $goalOfOtherMember->getKey()]);
     }
 
+    public function test_remove_member_deletes_the_invitations_for_the_email_of_the_member_in_the_organization(): void
+    {
+        // Arrange
+        $organization = Organization::factory()->create();
+        $otherOrganization = Organization::factory()->create();
+        $user = User::factory()->create(['email' => 'member@example.com']);
+        $member = Member::factory()->forOrganization($organization)->forUser($user)->role(Role::Employee)->create();
+        $invitation = OrganizationInvitation::factory()->forOrganization($organization)->create([
+            'email' => 'Member@Example.com',
+            'role' => Role::Admin->value,
+        ]);
+        $invitationInOtherOrganization = OrganizationInvitation::factory()->forOrganization($otherOrganization)->create([
+            'email' => 'member@example.com',
+        ]);
+        $invitationForOtherEmail = OrganizationInvitation::factory()->forOrganization($organization)->create([
+            'email' => 'other@example.com',
+        ]);
+
+        // Act
+        $this->memberService->removeMember($member, $organization);
+
+        // Assert
+        $this->assertDatabaseMissing(Member::class, ['id' => $member->getKey()]);
+        $this->assertDatabaseMissing(OrganizationInvitation::class, ['id' => $invitation->getKey()]);
+        $this->assertDatabaseHas(OrganizationInvitation::class, ['id' => $invitationInOtherOrganization->getKey()]);
+        $this->assertDatabaseHas(OrganizationInvitation::class, ['id' => $invitationForOtherEmail->getKey()]);
+    }
+
+    public function test_remove_member_keeps_the_invitations_for_the_email_of_a_placeholder(): void
+    {
+        // Arrange
+        $organization = Organization::factory()->create();
+        $placeholderUser = User::factory()->placeholder()->create(['email' => 'placeholder@example.com']);
+        $member = Member::factory()->forOrganization($organization)->forUser($placeholderUser)->role(Role::Placeholder)->create();
+        $invitation = OrganizationInvitation::factory()->forOrganization($organization)->create([
+            'email' => 'placeholder@example.com',
+        ]);
+
+        // Act
+        $this->memberService->removeMember($member, $organization);
+
+        // Assert
+        $this->assertDatabaseMissing(Member::class, ['id' => $member->getKey()]);
+        $this->assertDatabaseHas(OrganizationInvitation::class, ['id' => $invitation->getKey()]);
+    }
+
     public function test_add_member_moves_all_goals_of_placeholder_with_same_email_to_new_member(): void
     {
         // Arrange
@@ -440,5 +487,22 @@ class MemberServiceTest extends TestCaseWithDatabase
             'member_id' => $otherUserMember->id,
             'billable_rate' => 1,
         ]);
+    }
+
+    public function test_add_member_merges_placeholder_with_same_email_in_different_case(): void
+    {
+        // Arrange
+        $organization = Organization::factory()->create();
+        $user = User::factory()->create(['email' => 'user@example.com']);
+        $placeholderUser = User::factory()->placeholder()->create(['email' => 'User@Example.com']);
+        $placeholderMember = Member::factory()->forOrganization($organization)->forUser($placeholderUser)->role(Role::Placeholder)->create();
+        $timeEntry = TimeEntry::factory()->forMember($placeholderMember)->create();
+
+        // Act
+        $newMember = $this->memberService->addMember($user, $organization, Role::Employee);
+
+        // Assert
+        $this->assertDatabaseMissing(Member::class, ['id' => $placeholderMember->getKey()]);
+        $this->assertDatabaseHas(TimeEntry::class, ['id' => $timeEntry->getKey(), 'member_id' => $newMember->getKey(), 'user_id' => $user->getKey()]);
     }
 }

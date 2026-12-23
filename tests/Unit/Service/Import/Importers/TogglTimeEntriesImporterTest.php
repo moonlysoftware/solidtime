@@ -42,7 +42,7 @@ class TogglTimeEntriesImporterTest extends ImporterTestAbstract
         $queryLog = DB::getQueryLog();
 
         // Assert
-        $this->assertCount(22, $queryLog);
+        $this->assertCount(24, $queryLog);
         $testScenario = $this->checkTestScenarioAfterImportExcludingTimeEntries();
         $this->checkTimeEntries($testScenario);
         $this->assertSame(2, $report->timeEntriesCreated);
@@ -84,7 +84,7 @@ class TogglTimeEntriesImporterTest extends ImporterTestAbstract
         $this->assertSame(1, $report->clientsCreated);
     }
 
-    public function test_import_of_test_file_twice_succeeds(): void
+    public function test_import_of_test_file_twice_skips_existing_time_entries(): void
     {
         // Arrange
         $organization = Organization::factory()->create();
@@ -110,8 +110,9 @@ class TogglTimeEntriesImporterTest extends ImporterTestAbstract
         // Assert
         $this->assertCount(14, $queryLog);
         $testScenario = $this->checkTestScenarioAfterImportExcludingTimeEntries();
-        $this->checkTimeEntries($testScenario, true);
-        $this->assertSame(2, $report->timeEntriesCreated);
+        $this->checkTimeEntries($testScenario);
+        $this->assertSame(0, $report->timeEntriesCreated);
+        $this->assertSame(2, $report->timeEntriesSkipped);
         $this->assertSame(0, $report->tagsCreated);
         $this->assertSame(0, $report->tasksCreated);
         $this->assertSame(0, $report->usersCreated);
@@ -144,6 +145,49 @@ class TogglTimeEntriesImporterTest extends ImporterTestAbstract
         $this->fail();
     }
 
+    public function test_import_fails_if_file_is_not_utf8_encoded(): void
+    {
+        // Arrange
+        $organization = Organization::factory()->create();
+        $timezone = 'Europe/Vienna';
+        $importer = new TogglTimeEntriesImporter;
+        $importer->init($organization);
+        // "Caf\xE9" is "Café" encoded as Windows-1252 / ISO-8859-1
+        $data = "User,Email,Client,Project,Task,Description,Billable,Start date,Start time,End date,End time,Duration,Tags,Amount (EUR)\n".
+            "Peter Tester,peter.test@email.test,,Project without Client,,\"Caf\xE9\",No,2024-03-04,10:23:52,2024-03-04,11:23:52,01:00:00,\"\",";
+
+        // Act
+        try {
+            $importer->importData($data, $timezone);
+        } catch (ImportException $e) {
+            // Assert
+            $this->assertSame('The file is not UTF-8 encoded, please export or save it as UTF-8 and try again', $e->getMessage());
+            $this->assertSame(0, TimeEntry::query()->count());
+
+            return;
+        }
+        $this->fail();
+    }
+
+    public function test_import_does_not_set_client_on_time_entry_without_project(): void
+    {
+        // Arrange
+        $organization = Organization::factory()->create();
+        $timezone = 'Europe/Vienna';
+        $importer = new TogglTimeEntriesImporter;
+        $importer->init($organization);
+        $data = "User,Email,Client,Project,Task,Description,Billable,Start date,Start time,End date,End time,Duration,Tags,Amount (EUR)\n".
+            'Peter Tester,peter.test@email.test,Big Company,,,"",No,2024-03-04,10:23:52,2024-03-04,11:23:52,01:00:00,"",';
+
+        // Act
+        $importer->importData($data, $timezone);
+
+        // Assert
+        $timeEntry = TimeEntry::query()->sole();
+        $this->assertNull($timeEntry->project_id);
+        $this->assertNull($timeEntry->client_id);
+    }
+
     public function test_import_drops_billable_flags_and_rates_if_organization_can_not_use_billable_rates(): void
     {
         // Arrange
@@ -164,5 +208,28 @@ class TogglTimeEntriesImporterTest extends ImporterTestAbstract
             $this->assertFalse($timeEntry->billable);
             $this->assertNull($timeEntry->billable_rate);
         }
+    }
+
+    public function test_import_fails_if_email_is_invalid(): void
+    {
+        // Arrange
+        $organization = Organization::factory()->create();
+        $timezone = 'Europe/Vienna';
+        $importer = new TogglTimeEntriesImporter;
+        $importer->init($organization);
+        $data = "User,Email,Client,Project,Task,Description,Billable,Start date,Start time,End date,End time,Duration,Tags,Amount (EUR)\n".
+            'Ivanna,not-an-email,,Project without Client,,"",No,2024-03-04,09:23:52,2024-03-04,10:23:52,01:00:00,"",';
+
+        // Act
+        try {
+            $importer->importData($data, $timezone);
+        } catch (ImportException $e) {
+            // Assert
+            $this->assertSame('Value of Email ("not-an-email") is not a valid email address', $e->getMessage());
+            $this->assertSame(0, TimeEntry::query()->count());
+
+            return;
+        }
+        $this->fail();
     }
 }

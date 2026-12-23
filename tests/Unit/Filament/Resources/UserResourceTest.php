@@ -8,6 +8,7 @@ use App\Enums\Role;
 use App\Exceptions\Api\CanNotDeleteUserWhoIsOwnerOfOrganizationWithMultipleMembers;
 use App\Filament\Resources\OrganizationResource;
 use App\Filament\Resources\UserResource;
+use App\Mail\AuthEmailChangedMail;
 use App\Models\Member;
 use App\Models\Organization;
 use App\Models\TimeEntry;
@@ -16,6 +17,7 @@ use App\Service\DeletionService;
 use Filament\Notifications\Notification;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Livewire\Livewire;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\UsesClass;
@@ -58,6 +60,59 @@ class UserResourceTest extends FilamentTestCase
 
         // Assert
         $response->assertSuccessful();
+    }
+
+    public function test_changing_the_email_of_a_user_notifies_the_previous_email_address(): void
+    {
+        // Arrange
+        Mail::fake();
+        $user = User::factory()->create(['email' => 'old@example.com']);
+
+        // Act
+        $response = Livewire::test(UserResource\Pages\EditUser::class, ['record' => $user->getKey()])
+            ->fillForm(['email' => 'New@Example.com'])
+            ->call('save');
+
+        // Assert
+        $response->assertHasNoFormErrors();
+        $this->assertSame('new@example.com', $user->fresh()->email);
+        Mail::assertQueued(AuthEmailChangedMail::class, function (AuthEmailChangedMail $mail): bool {
+            return $mail->hasTo('old@example.com') && $mail->newEmail === 'new@example.com';
+        });
+        Mail::assertQueuedCount(1);
+    }
+
+    public function test_saving_a_user_without_changing_the_email_does_not_send_an_email_changed_mail(): void
+    {
+        // Arrange
+        Mail::fake();
+        $user = User::factory()->create(['email' => 'old@example.com']);
+
+        // Act
+        $response = Livewire::test(UserResource\Pages\EditUser::class, ['record' => $user->getKey()])
+            ->fillForm(['name' => 'Renamed'])
+            ->call('save');
+
+        // Assert
+        $response->assertHasNoFormErrors();
+        Mail::assertNotQueued(AuthEmailChangedMail::class);
+    }
+
+    public function test_changing_the_email_of_a_placeholder_user_does_not_send_an_email_changed_mail(): void
+    {
+        // Arrange
+        Mail::fake();
+        $user = User::factory()->placeholder()->create(['email' => 'old@example.com']);
+
+        // Act
+        $response = Livewire::test(UserResource\Pages\EditUser::class, ['record' => $user->getKey()])
+            ->fillForm(['email' => 'new@example.com'])
+            ->call('save');
+
+        // Assert
+        $response->assertHasNoFormErrors();
+        $this->assertSame('new@example.com', $user->fresh()->email);
+        Mail::assertNotQueued(AuthEmailChangedMail::class);
     }
 
     public function test_can_see_view_page_of_user(): void
@@ -445,5 +500,108 @@ class UserResourceTest extends FilamentTestCase
         $response->assertTableActionHasUrl('edit', OrganizationResource::getUrl('edit', [
             'record' => $organization->getKey(),
         ]), $organization);
+    }
+
+    public function test_create_user_stores_email_lowercased(): void
+    {
+        // Arrange
+        $userFake = User::factory()->make();
+
+        // Act
+        Livewire::test(UserResource\Pages\CreateUser::class)
+            ->fillForm([
+                'name' => $userFake->name,
+                'email' => 'New.User@Example.com',
+                'password_create' => 'password',
+                'timezone' => $userFake->timezone,
+                'week_start' => $userFake->week_start->value,
+                'currency' => 'EUR',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        // Assert
+        $this->assertDatabaseHas(User::class, ['email' => 'new.user@example.com']);
+    }
+
+    public function test_create_user_fails_if_email_is_already_used_in_different_case(): void
+    {
+        // Arrange
+        User::factory()->create(['email' => 'existing@example.com']);
+        $userFake = User::factory()->make();
+
+        // Act
+        Livewire::test(UserResource\Pages\CreateUser::class)
+            ->fillForm([
+                'name' => $userFake->name,
+                'email' => 'Existing@Example.com',
+                'password_create' => 'password',
+                'timezone' => $userFake->timezone,
+                'week_start' => $userFake->week_start->value,
+                'currency' => 'EUR',
+            ])
+            ->call('create')
+            ->assertHasFormErrors(['email']);
+
+        // Assert
+        $this->assertSame(1, User::query()->where('email', '=', 'existing@example.com')->count());
+    }
+
+    public function test_create_user_succeeds_if_email_is_only_used_by_placeholder(): void
+    {
+        // Arrange
+        User::factory()->placeholder()->create(['email' => 'existing@example.com']);
+        $userFake = User::factory()->make();
+
+        // Act
+        Livewire::test(UserResource\Pages\CreateUser::class)
+            ->fillForm([
+                'name' => $userFake->name,
+                'email' => 'existing@example.com',
+                'password_create' => 'password',
+                'timezone' => $userFake->timezone,
+                'week_start' => $userFake->week_start->value,
+                'currency' => 'EUR',
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        // Assert
+        $this->assertSame(1, User::query()->where('email', '=', 'existing@example.com')->where('is_placeholder', '=', false)->count());
+    }
+
+    public function test_edit_user_can_keep_own_email_and_stores_it_lowercased(): void
+    {
+        // Arrange
+        $user = User::factory()->create(['email' => 'user@example.com']);
+
+        // Act
+        Livewire::test(UserResource\Pages\EditUser::class, ['record' => $user->getKey()])
+            ->fillForm([
+                'email' => 'User@Example.com',
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        // Assert
+        $this->assertSame('user@example.com', $user->refresh()->email);
+    }
+
+    public function test_edit_user_fails_if_email_is_used_by_other_user_in_different_case(): void
+    {
+        // Arrange
+        User::factory()->create(['email' => 'other@example.com']);
+        $user = User::factory()->create(['email' => 'user@example.com']);
+
+        // Act
+        Livewire::test(UserResource\Pages\EditUser::class, ['record' => $user->getKey()])
+            ->fillForm([
+                'email' => 'Other@Example.com',
+            ])
+            ->call('save')
+            ->assertHasFormErrors(['email']);
+
+        // Assert
+        $this->assertSame('user@example.com', $user->refresh()->email);
     }
 }

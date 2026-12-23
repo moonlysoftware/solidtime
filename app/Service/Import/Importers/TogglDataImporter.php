@@ -101,7 +101,7 @@ class TogglDataImporter extends DefaultImporter
                 }
 
                 $userId = $this->userImportHelper->getKey([
-                    'email' => $workspaceUser->email,
+                    'email' => $this->validateEmail($workspaceUser->email ?? null, 'email'),
                 ], [
                     'name' => $workspaceUser->name,
                     'timezone' => $timezone,
@@ -206,7 +206,7 @@ class TogglDataImporter extends DefaultImporter
             throw $exception;
         } catch (Exception $exception) {
             report($exception);
-            throw new ImportException('Unknown error: '.$exception->getMessage());
+            throw new ImportException('Unknown error', previous: $exception);
         } finally {
             $temporaryDirectory?->delete();
             $temporaryDirectoryZip?->delete();

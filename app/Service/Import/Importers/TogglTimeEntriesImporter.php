@@ -8,6 +8,7 @@ use App\Enums\Role;
 use App\Jobs\RecalculateSpentTimeForProject;
 use App\Jobs\RecalculateSpentTimeForTask;
 use App\Models\TimeEntry;
+use App\Service\WhitelabelContract;
 use Carbon\Exceptions\InvalidFormatException;
 use Exception;
 use Illuminate\Support\Carbon;
@@ -48,6 +49,7 @@ class TogglTimeEntriesImporter extends DefaultImporter
     public function importData(string $data, string $timezone): void
     {
         try {
+            $this->checkUtf8($data);
             $reader = Reader::createFromString($data);
             $reader->setHeaderOffset(0);
             $reader->setDelimiter(',');
@@ -58,7 +60,7 @@ class TogglTimeEntriesImporter extends DefaultImporter
             $records = $reader->getRecords();
             foreach ($records as $record) {
                 $userId = $this->userImportHelper->getKey([
-                    'email' => $record['Email'],
+                    'email' => $this->validateEmail($record['Email'], 'Email'),
                 ], [
                     'name' => $record['User'],
                     'timezone' => 'UTC',
@@ -112,7 +114,7 @@ class TogglTimeEntriesImporter extends DefaultImporter
                 $timeEntry->member_id = $memberId;
                 $timeEntry->task_id = $taskId;
                 $timeEntry->project_id = $projectId;
-                $timeEntry->client_id = $clientId;
+                $timeEntry->client_id = $project?->client_id;
                 $timeEntry->organization_id = $this->organization->id;
                 $timeEntry->description = $record['Description'];
                 if (! in_array($record['Billable'], ['Yes', 'No'], true)) {
@@ -150,6 +152,9 @@ class TogglTimeEntriesImporter extends DefaultImporter
                     $member,
                     $this->organization
                 );
+                if ($this->skipIfAlreadyExists($timeEntry)) {
+                    continue;
+                }
                 $timeEntry->save();
                 $this->timeEntriesCreated++;
             }
@@ -162,10 +167,10 @@ class TogglTimeEntriesImporter extends DefaultImporter
         } catch (ImportException $exception) {
             throw $exception;
         } catch (CsvException $exception) {
-            throw new ImportException('Invalid CSV data');
+            throw new ImportException('Invalid CSV data', previous: $exception);
         } catch (Exception $exception) {
             report($exception);
-            throw new ImportException('Unknown error');
+            throw new ImportException('Unknown error', previous: $exception);
         }
     }
 
@@ -206,6 +211,6 @@ class TogglTimeEntriesImporter extends DefaultImporter
     #[Override]
     public function getDescription(): string
     {
-        return __('importer.toggl_time_entries.description');
+        return __('importer.toggl_time_entries.description', ['app' => app(WhitelabelContract::class)->getName()]);
     }
 }

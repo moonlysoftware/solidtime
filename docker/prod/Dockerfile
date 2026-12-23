@@ -1,5 +1,6 @@
-ARG PHP_VERSION=8.3.36
-ARG FRANKENPHP_VERSION=1.13
+ARG PHP_VERSION=8.3
+ARG MIN_PHP_VERSION=8.3.38
+ARG FRANKENPHP_VERSION=1.14
 ARG COMPOSER_VERSION=2.8
 ARG APP_ENV
 ARG DOCKER_FILES_BASE_PATH="docker/prod/"
@@ -35,6 +36,7 @@ ARG USER_ID=1000
 ARG GROUP_ID=1000
 ARG TZ=UTC
 ARG DOCKER_FILES_BASE_PATH
+ARG MIN_PHP_VERSION
 
 ENV DEBIAN_FRONTEND=noninteractive \
     TERM=xterm-color \
@@ -57,6 +59,8 @@ ENV XDG_CONFIG_HOME=${ROOT}/.config XDG_DATA_HOME=${ROOT}/.data
 WORKDIR ${ROOT}
 
 SHELL ["/bin/bash", "-eou", "pipefail", "-c"]
+
+RUN php -r 'if (version_compare(PHP_VERSION, $argv[1], "<")) { fwrite(STDERR, "error: PHP >= {$argv[1]} required, got ".PHP_VERSION.PHP_EOL); exit(1); }' "${MIN_PHP_VERSION}"
 
 RUN ln -snf /usr/share/zoneinfo/${TZ} /etc/localtime \
     && echo ${TZ} > /etc/timezone
@@ -111,7 +115,7 @@ RUN arch="$(uname -m)" \
     x86) _cronic_fname='supercronic-linux-386' ;; \
     *) echo >&2 "error: unsupported architecture: $arch"; exit 1 ;; \
     esac \
-    && wget -q "https://github.com/aptible/supercronic/releases/download/v0.2.38/${_cronic_fname}" \
+    && wget -q "https://github.com/aptible/supercronic/releases/download/v0.2.51/${_cronic_fname}" \
     -O /usr/bin/supercronic \
     && chmod +x /usr/bin/supercronic \
     && mkdir -p /etc/supercronic \

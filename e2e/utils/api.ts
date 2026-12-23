@@ -81,8 +81,7 @@ export async function setupTestContext(page: Page): Promise<TestContext> {
     const request = page.request;
     const headers = bearerHeaders(token);
 
-    const orgId = await getOrganizationId(request, headers);
-    const memberId = await getCurrentMemberId(request, orgId, headers);
+    const { orgId, memberId } = await getFirstMembership(request, headers);
     return { request: createAuthenticatedRequest(request, headers), orgId, memberId };
 }
 
@@ -115,30 +114,20 @@ function createAuthenticatedRequest(
     });
 }
 
-async function getOrganizationId(
+/**
+ * The user's oldest membership, which is the organization created at registration.
+ * Its ID is the member ID, so no permission to list the organization's members is needed.
+ */
+async function getFirstMembership(
     request: APIRequestContext,
     headers: Record<string, string>
-): Promise<string> {
+): Promise<{ orgId: string; memberId: string }> {
     const response = await request.get(`${PLAYWRIGHT_BASE_URL}/api/v1/users/me/memberships`, {
         headers,
     });
     expect(response.status()).toBe(200);
     const body = await response.json();
-    return body.data[0].organization.id;
-}
-
-async function getCurrentMemberId(
-    request: APIRequestContext,
-    orgId: string,
-    headers: Record<string, string>
-): Promise<string> {
-    const response = await request.get(
-        `${PLAYWRIGHT_BASE_URL}/api/v1/organizations/${orgId}/members`,
-        { headers }
-    );
-    expect(response.status()).toBe(200);
-    const body = await response.json();
-    return body.data[0].id;
+    return { orgId: body.data[0].organization.id, memberId: body.data[0].id };
 }
 
 // ──────────────────────────────────────────────────
@@ -634,8 +623,25 @@ export async function createPlaceholderMemberViaImportApi(
             },
         }
     );
-    expect(response.status()).toBe(200);
-    return await response.json();
+    expect(response.status()).toBe(202);
+    const body = await response.json();
+    const importId = body.data.id;
+
+    // Imports are processed in the background, wait until it is finished
+    await expect
+        .poll(
+            async () => {
+                const statusResponse = await ctx.request.get(
+                    `${PLAYWRIGHT_BASE_URL}/api/v1/organizations/${ctx.orgId}/imports/${importId}`
+                );
+                expect(statusResponse.status()).toBe(200);
+                return (await statusResponse.json()).data.status;
+            },
+            { timeout: 15000 }
+        )
+        .toBe('completed');
+
+    return body;
 }
 
 // ──────────────────────────────────────────────────
