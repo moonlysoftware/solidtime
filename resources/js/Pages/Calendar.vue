@@ -150,7 +150,7 @@ function onRefresh() {
             :create-tag="createTag"
             :activity-periods="testActivityPeriods"
             :suggestions="suggestions"
-            edit-suggestions-before-adding
+            hide-accept-suggestion
             @dismiss-suggestion="markAsHandled($event)"
             @dates-change="onDatesChange"
             @refresh="onRefresh" />

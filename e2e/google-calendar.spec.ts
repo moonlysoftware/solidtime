@@ -36,8 +36,11 @@ test('adding an event opens the prefilled modal before anything is saved', async
     const suggestion = page.getByTestId('calendar_suggestion');
     await expect(suggestion).toContainText('Sprint planning');
 
+    // Only opening or dismissing, there is no button to add it directly
     await suggestion.hover();
-    await suggestion.getByTestId('calendar_suggestion_accept').click();
+    await expect(suggestion.getByTestId('calendar_suggestion_dismiss')).toBeVisible();
+    await expect(suggestion.getByTestId('calendar_suggestion_accept')).toHaveCount(0);
+    await suggestion.click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByLabel('Description')).toHaveValue('Sprint planning');
     expect(handled).toHaveLength(0);

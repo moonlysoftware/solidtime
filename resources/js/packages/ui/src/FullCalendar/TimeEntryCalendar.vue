@@ -118,8 +118,8 @@ const props = defineProps<{
     highlightedSuggestionId?: string | null;
     // Clicking a suggestion emits select-suggestion instead of opening the create modal
     selectableSuggestions?: boolean;
-    // Accepting a suggestion opens the prefilled create modal instead of emitting accept-suggestion
-    editSuggestionsBeforeAdding?: boolean;
+    // Suggestions can only be added by opening them, not directly (never emits accept-suggestion)
+    hideAcceptSuggestion?: boolean;
     // Where to scroll to when the calendar opens, instead of an hour before now
     initialScrollTime?: string | null;
 
@@ -424,8 +424,7 @@ for (const type of ['click', 'keydown'] as const) {
 
 function acceptSuggestion(suggestion: CalendarSuggestion) {
     if (pressClosedLayer) return;
-    if (props.editSuggestionsBeforeAdding) openSuggestionModal(suggestion);
-    else emit('accept-suggestion', suggestion);
+    emit('accept-suggestion', suggestion);
 }
 
 function dismissSuggestion(suggestion: CalendarSuggestion) {
@@ -1064,6 +1063,7 @@ function getEventTimeRange(
                                             :get-activity-text="getActivityText"
                                             :is-day-view="expandsActivity"
                                             :highlighted-suggestion-id="highlightedSuggestionId"
+                                            :hide-accept-suggestion="hideAcceptSuggestion"
                                             :show-selection="
                                                 isSelecting || showCreateTimeEntryModal
                                             "
@@ -1140,7 +1140,7 @@ function getEventTimeRange(
                 <ContextMenuContent class="min-w-[160px]">
                     <template v-if="contextMenuSuggestion">
                         <ContextMenuItem
-                            v-if="!editSuggestionsBeforeAdding"
+                            v-if="!hideAcceptSuggestion"
                             class="space-x-3"
                             data-testid="calendar_suggestion_menu_accept"
                             @select="emit('accept-suggestion', contextMenuSuggestion)">
