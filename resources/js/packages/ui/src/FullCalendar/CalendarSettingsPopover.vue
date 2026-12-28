@@ -4,7 +4,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Field, FieldLabel } from '../field';
 import { Settings } from '@lucide/vue';
 import { ref, watch } from 'vue';
-import type { CalendarSettings, EventTimeDisplay } from './calendarSettings';
+import type { CalendarSettings, CalendarView, EventTimeDisplay } from './calendarSettings';
 
 export type { CalendarSettings };
 
@@ -83,8 +83,9 @@ function onGroupActivityChange(value: string) {
     emitUpdate({ groupActivity: value === 'grouped' });
 }
 
-const viewOptions = [
+const viewOptions: { value: CalendarView; label: string }[] = [
     { value: 'timeGridWeek', label: 'Week' },
+    { value: 'timeGridWorkWeek', label: 'Work week' },
     { value: 'timeGridDay', label: 'Day' },
 ];
 

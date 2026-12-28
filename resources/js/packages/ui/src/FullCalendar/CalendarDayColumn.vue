@@ -44,6 +44,7 @@ const props = defineProps<{
     suggestionBoxes: SuggestionBox[];
     // Outlined, e.g. the suggestion selected in a list next to the calendar
     highlightedSuggestionId?: string | null;
+    hideAcceptSuggestion?: boolean;
     getSuggestionBoxLabel: (box: SuggestionBox) => string;
     getSuggestionActivity: (suggestion: CalendarSuggestion) => {
         summary: ActivitySummary;
@@ -222,6 +223,8 @@ const emit = defineEmits<{
                             :style="{
                                 top: sbox.top + 'px',
                                 height: sbox.height + 'px',
+                                left: sbox.left,
+                                width: sbox.width,
                             }"
                             data-testid="calendar_suggestion"
                             @click="emit('open-suggestion', sbox.suggestion)"
@@ -283,6 +286,7 @@ const emit = defineEmits<{
                             <div
                                 class="suggestion-actions absolute right-0.5 items-center gap-0.5 opacity-0 group-hover/suggestion:opacity-100 focus-within:opacity-100">
                                 <button
+                                    v-if="!hideAcceptSuggestion"
                                     type="button"
                                     class="rounded p-0.5 text-text-secondary hover:bg-black/5 hover:text-foreground dark:hover:bg-white/5"
                                     aria-label="Add suggested time entry"

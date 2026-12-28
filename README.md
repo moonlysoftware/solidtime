@@ -104,3 +104,23 @@ The command can also rebuild all vectors after changing the model.
 
 Opening an entry's project/task picker shows up to five suggestions. Nothing is selected
 automatically, and the regular picker remains available if the gateway is unavailable.
+
+### Google Calendar suggestions
+
+Users can connect their Google Calendar in their profile settings. Events of their primary calendar
+then show up as suggestions in the calendar view. Adding one opens the prefilled time entry form;
+nothing is saved before the user submits it. All-day, declined and cancelled events, working
+locations, out of office and birthdays are left out.
+
+1. In Google Cloud, enable the Google Calendar API and set the audience of the OAuth app to "Internal".
+2. Add the scopes `openid`, `https://www.googleapis.com/auth/userinfo.email` and
+   `https://www.googleapis.com/auth/calendar.events.readonly`.
+3. Create an OAuth client of type "Web application" with the redirect URI
+   `https://<your-domain>/google-calendar/callback`.
+4. Set `GOOGLE_CALENDAR_CLIENT_ID` and `GOOGLE_CALENDAR_CLIENT_SECRET`, and run `php artisan migrate`.
+   `GOOGLE_CALENDAR_REDIRECT_URI` is only needed when the redirect URI is not on `APP_URL`.
+
+The feature is hidden without these settings. Tokens are stored encrypted. Events are requested from
+Google when the calendar is opened and are not stored, only the IDs of added and dismissed events are.
+The calendar keeps working without suggestions when Google is unavailable. Admins who impersonate a
+user can not see the events of that user.
