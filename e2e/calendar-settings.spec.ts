@@ -270,7 +270,8 @@ test.describe('Calendar Toolbar', () => {
         expect(awayHeaders).not.toEqual(initialHeaders);
 
         // Click today
-        await page.getByRole('button', { name: 'today', exact: true }).click();
+        await getCalendarTitle(page).click();
+        await page.getByRole('button', { name: 'Today', exact: true }).click();
         await expect(page.locator('.fc')).toBeVisible();
 
         const todayHeaders = await getHeaderTexts();

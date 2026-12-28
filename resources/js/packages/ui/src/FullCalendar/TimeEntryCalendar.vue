@@ -200,6 +200,7 @@ const {
     handlePrev,
     handleNext,
     handleToday,
+    handleSelectDate,
     handleChangeView,
 } = useCalendarNavigation({
     onDatesChange: (payload) =>
@@ -896,11 +897,13 @@ function getEventTimeRange(
                 :range-label="rangeLabel"
                 :month-label="monthLabel"
                 :week-number="weekNumber"
+                :view-days="viewDays"
                 :active-view="activeView"
                 :settings="calendarSettings"
                 @prev="handlePrev"
                 @next="handleNext"
                 @today="handleToday"
+                @select-date="handleSelectDate"
                 @change-view="onViewChange"
                 @update:settings="onSettingsUpdate" />
 

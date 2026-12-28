@@ -51,6 +51,41 @@ describe('useCalendarNavigation weekNumber', () => {
     });
 });
 
+describe('useCalendarNavigation handleSelectDate', () => {
+    test.each(['UTC', 'America/Los_Angeles', 'Pacific/Auckland'])(
+        'shows and requests the week of the selected day in %s',
+        (timezone) => {
+            vi.mocked(window.getTimezoneSetting).mockReturnValue(timezone);
+            const onDatesChange = vi.fn();
+            const { viewDays, weekNumber, handleSelectDate } = useCalendarNavigation({
+                onDatesChange,
+                scrollToCurrentTime: vi.fn(),
+                initialDate: getLocalizedDayJsFromMinutes('2026-09-23', 0),
+            });
+            handleSelectDate(getLocalizedDayJsFromMinutes('2027-01-03', 0));
+            expect(viewDays.value.map((day) => day.format('YYYY-MM-DD'))).toEqual([
+                '2026-12-28',
+                '2026-12-29',
+                '2026-12-30',
+                '2026-12-31',
+                '2027-01-01',
+                '2027-01-02',
+                '2027-01-03',
+            ]);
+            expect(weekNumber.value).toBe(53);
+            const { start, end } = onDatesChange.mock.calls[0]![0];
+            expect(start.format('YYYY-MM-DD')).toBe('2026-12-28');
+            expect(end.format('YYYY-MM-DD')).toBe('2027-01-04');
+        }
+    );
+
+    test('shows the selected day in the day view', () => {
+        const { viewDays, handleSelectDate } = navigationAt('2026-09-23', 'timeGridDay');
+        handleSelectDate(getLocalizedDayJsFromMinutes('2026-11-05', 0));
+        expect(viewDays.value.map((day) => day.format('YYYY-MM-DD'))).toEqual(['2026-11-05']);
+    });
+});
+
 describe('useCalendarNavigation work week', () => {
     const format = (days: { format: (template: string) => string }[]) =>
         days.map((day) => day.format('ddd D'));

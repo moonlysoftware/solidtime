@@ -99,6 +99,13 @@ export function useCalendarNavigation(callbacks: {
         callbacks.scrollToCurrentTime();
     }
 
+    // Shows the day, or the week that contains it
+    function handleSelectDate(date: Dayjs) {
+        currentDate.value = date;
+        emitDatesChange();
+        callbacks.scrollToCurrentTime();
+    }
+
     function handleChangeView(view: string) {
         activeView.value = view;
         emitDatesChange();
@@ -116,6 +123,7 @@ export function useCalendarNavigation(callbacks: {
         handlePrev,
         handleNext,
         handleToday,
+        handleSelectDate,
         handleChangeView,
     };
 }
