@@ -144,6 +144,7 @@ const graphQueryParams = computed<AggregatedTimeEntriesQueryParams>(() => {
         ...filterParams.value,
         fill_gaps_in_time_groups: 'true',
         group: getOptimalGroupingOption(startDate.value, endDate.value),
+        sub_group: 'billable',
     };
 });
 

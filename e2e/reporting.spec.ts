@@ -11,6 +11,7 @@ import {
     createTimeEntryWithBillableStatusViaApi,
     createBareTimeEntryViaApi,
     createTimeEntryOnDateViaApi,
+    createTimeEntryWithTimestampsViaApi,
     createPublicProjectViaApi,
     updateOrganizationSettingViaApi,
 } from './utils/api';
@@ -1084,6 +1085,53 @@ test('test that export dropdown shows all export options', async ({ page, ctx })
     await expect(page.getByRole('menuitem', { name: 'Export as Excel' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Export as CSV' })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'Export as ODS' })).toBeVisible();
+});
+
+// ──────────────────────────────────────────────────
+// Chart Tests
+// ──────────────────────────────────────────────────
+
+test('test that the chart splits billable and non-billable time and follows the filters', async ({
+    page,
+    ctx,
+}) => {
+    // Yesterday is the second last of the 14 bars
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    for (const [start, end, billable] of [
+        ['08:00:00', '10:00:00', true],
+        ['10:00:00', '11:00:00', false],
+    ] as const) {
+        await createTimeEntryWithTimestampsViaApi(ctx, {
+            start: `${yesterday}T${start}Z`,
+            end: `${yesterday}T${end}Z`,
+            billable,
+        });
+    }
+
+    await goToReporting(page);
+    const chart = page.locator('.chart').filter({ has: page.locator('canvas') });
+    const hoverYesterday = async () => {
+        const box = (await chart.boundingBox())!;
+        await page.mouse.move(0, 0);
+        await page.mouse.move(box.x + (box.width * 12.5) / 14, box.y + box.height / 2);
+    };
+    await expect(async () => {
+        await hoverYesterday();
+        await expect(chart).toContainText('Billable2:00:00Non-Billable1:00:00Total3:00:00', {
+            timeout: 1000,
+        });
+    }).toPass({ timeout: 15000 });
+
+    const billableFilter = page.getByRole('combobox').filter({ hasText: 'Billable' }).first();
+    await billableFilter.click();
+    await Promise.all([
+        waitForReportingUpdate(page),
+        page.getByRole('option', { name: 'Non Billable', exact: true }).click(),
+    ]);
+    await expect(async () => {
+        await hoverYesterday();
+        await expect(chart).toContainText('Non-Billable1:00:00Total1:00:00', { timeout: 1000 });
+    }).toPass({ timeout: 15000 });
 });
 
 // ──────────────────────────────────────────────────

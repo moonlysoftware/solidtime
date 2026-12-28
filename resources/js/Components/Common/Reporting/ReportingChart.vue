@@ -14,6 +14,7 @@ import {
 } from 'echarts/components';
 import type { AggregatedTimeEntries, Organization } from '@/packages/api/src';
 import { useCssVariable } from '@/packages/ui/src';
+import { getBillableSplit } from '@/utils/billableSplit';
 
 use([CanvasRenderer, BarChart, TitleComponent, GridComponent, TooltipComponent, LegendComponent]);
 
@@ -86,12 +87,78 @@ const seriesData = computed(() => {
     });
 });
 
+// Zinc 500, distinguishable from the accent color in light and dark mode, also when color blind
+const NON_BILLABLE_COLOR = '#71717a';
+
+function formatSeconds(seconds: number) {
+    return formatReportingDuration(
+        seconds,
+        organization?.value?.interval_format,
+        organization?.value?.number_format
+    );
+}
+
+// Two stacked series, or null when the data has no split
+const splitSeries = computed(() => {
+    const split = getBillableSplit(props.groupedData);
+    if (!split) return null;
+
+    const rounded = [12, 12, 0, 0];
+    return [
+        {
+            name: 'Billable',
+            type: 'bar',
+            stack: 'time',
+            itemStyle: { color: `rgb(${accentColor.value})` },
+            data: split.map(({ billable, nonBillable }) => ({
+                value: billable,
+                // Only the top of the whole bar is rounded
+                itemStyle: { borderRadius: nonBillable > 0 ? 0 : rounded },
+            })),
+        },
+        {
+            name: 'Non-Billable',
+            type: 'bar',
+            stack: 'time',
+            itemStyle: { color: NON_BILLABLE_COLOR, borderRadius: rounded },
+            data: split.map(({ nonBillable }) => nonBillable),
+        },
+    ];
+});
+
+type TooltipItem = { name: string; seriesName: string; marker: string; value: number };
+
+function formatSplitTooltip(items: TooltipItem[]) {
+    const total = items.reduce((sum, item) => sum + item.value, 0);
+    const row = (label: string, seconds: number) =>
+        `<div style="display:flex;justify-content:space-between;gap:24px"><span>${label}</span><b>${formatSeconds(seconds)}</b></div>`;
+    return [
+        items[0]?.name ?? '',
+        ...items.map((item) => row(item.marker + item.seriesName, item.value)),
+        row('Total', total),
+    ].join('');
+}
+
 const option = computed(() => ({
-    tooltip: {
-        trigger: 'item',
+    tooltip: splitSeries.value
+        ? { trigger: 'axis', axisPointer: { type: 'none' }, formatter: formatSplitTooltip }
+        : { trigger: 'item' },
+    legend: {
+        show: splitSeries.value !== null,
+        top: 0,
+        right: 0,
+        icon: 'roundRect',
+        itemWidth: 12,
+        itemHeight: 12,
+        // Hiding a part would make the bars differ from the total
+        selectedMode: false,
+        textStyle: {
+            color: labelColor.value,
+            fontFamily: 'Inter, sans-serif',
+        },
     },
     grid: {
-        top: 0,
+        top: splitSeries.value ? 32 : 0,
         right: 0,
         bottom: 50,
         left: 0,
@@ -131,18 +198,12 @@ const option = computed(() => ({
             },
         },
     },
-    series: [
+    series: splitSeries.value ?? [
         {
             data: seriesData.value,
             type: 'bar',
             tooltip: {
-                valueFormatter: (value: number) => {
-                    return formatReportingDuration(
-                        value,
-                        organization?.value?.interval_format,
-                        organization?.value?.number_format
-                    );
-                },
+                valueFormatter: formatSeconds,
             },
         },
     ],
