@@ -4,10 +4,17 @@ import Button from '../Buttons/Button.vue';
 import { RangeCalendar } from '../range-calendar';
 import { CalendarDate } from '@internationalized/date';
 import { CalendarIcon } from '@lucide/vue';
-import { computed, ref, inject, type ComputedRef, watch } from 'vue';
+import { computed, ref, inject, shallowRef, type ComputedRef, watch } from 'vue';
+import type { Dayjs } from 'dayjs';
 import { twMerge } from 'tailwind-merge';
+import DateRangeInputs from './DateRangeInputs.vue';
 import DateRangeNavigator from './DateRangeNavigator.vue';
-import { getLocalizedDayJs, firstDayIndex, type WeekStartDay } from '@/packages/ui/src/utils/time';
+import {
+    getLocalizedDayJs,
+    getLocalizedDayJsFromMinutes,
+    firstDayIndex,
+    type WeekStartDay,
+} from '@/packages/ui/src/utils/time';
 import { getDateRangeLabel, shiftDateRange, type DateRangeDirection } from '../utils/dateRange';
 import { type Organization } from '@/packages/api/src';
 import { getUserTimezone } from '@/packages/ui/src/utils/settings';
@@ -42,34 +49,34 @@ const today = computed(() => {
 const startDay = computed(() => (props.start ? getLocalizedDayJs(props.start) : undefined));
 const endDay = computed(() => (props.end ? getLocalizedDayJs(props.end) : undefined));
 
+function toCalendarDate(day: Dayjs | undefined): CalendarDate | undefined {
+    return day && new CalendarDate(day.year(), day.month() + 1, day.date());
+}
+
+const selectedRange = computed<CalendarDateRange>(() => ({
+    start: toCalendarDate(startDay.value),
+    end: toCalendarDate(endDay.value),
+}));
+
+// First day clicked in the calendar. Kept here until the range is complete, a range without
+// an end date is not valid outside of the picker.
+const pendingStart = shallowRef<CalendarDate>();
+
 const modelValue = computed<CalendarDateRange>({
-    get: () => ({
-        start: props.start
-            ? new CalendarDate(
-                  getLocalizedDayJs(props.start).year(),
-                  getLocalizedDayJs(props.start).month() + 1,
-                  getLocalizedDayJs(props.start).date()
-              )
-            : undefined,
-        end: props.end
-            ? new CalendarDate(
-                  getLocalizedDayJs(props.end).year(),
-                  getLocalizedDayJs(props.end).month() + 1,
-                  getLocalizedDayJs(props.end).date()
-              )
-            : undefined,
-    }),
+    get: () => {
+        if (pendingStart.value) return { start: pendingStart.value, end: undefined };
+        return selectedRange.value;
+    },
     set: (newValue) => {
-        if (newValue.start) {
-            const date = newValue.start.toDate(getUserTimezone());
-            emit('update:start', getLocalizedDayJs(date.toString()).format());
+        if (!newValue.start || !newValue.end) {
+            pendingStart.value = newValue.start;
+            return;
         }
-        if (newValue.end) {
-            const date = newValue.end.toDate(getUserTimezone());
-            emit('update:end', getLocalizedDayJs(date.toString()).format());
-        } else {
-            emit('update:end', '');
-        }
+        pendingStart.value = undefined;
+        const start = newValue.start.toDate(getUserTimezone());
+        emit('update:start', getLocalizedDayJs(start.toString()).format());
+        const end = newValue.end.toDate(getUserTimezone());
+        emit('update:end', getLocalizedDayJs(end.toString()).format());
     },
 });
 
@@ -141,6 +148,20 @@ function setLastYear() {
     open.value = false;
 }
 
+function setRange(range: { start: string; end: string }) {
+    emit('update:start', getLocalizedDayJsFromMinutes(range.start, 0).format());
+    emit('update:end', getLocalizedDayJsFromMinutes(range.end, 0).endOf('day').format());
+    open.value = false;
+}
+
+// Only called when the user closes the picker, not after choosing a preset or typed range.
+// Escape cancels the selection instead, like it does in the calendar itself.
+function onOpenChange(isOpen: boolean) {
+    if (isOpen || !pendingStart.value) return;
+    const day = pendingStart.value.toString();
+    setRange({ start: day, end: day });
+}
+
 const organization = inject<ComputedRef<Organization>>('organization');
 
 const displayLabel = computed(() => {
@@ -177,6 +198,7 @@ function navigate(direction: DateRangeDirection) {
 
 watch(open, (value) => {
     if (value === false) {
+        pendingStart.value = undefined;
         emit('submit');
     }
 });
@@ -192,7 +214,7 @@ watch(open, (value) => {
         @previous="navigate(-1)"
         @next="navigate(1)">
         <template #trigger="{ triggerClass }">
-            <Popover v-model:open="open">
+            <Popover v-model:open="open" @update:open="onOpenChange">
                 <PopoverTrigger as-child>
                     <Button
                         type="button"
@@ -204,7 +226,7 @@ watch(open, (value) => {
                         <span class="min-w-0 truncate">{{ displayLabel }}</span>
                     </Button>
                 </PopoverTrigger>
-                <PopoverContent class="w-auto p-0">
+                <PopoverContent class="w-auto p-0" @escape-key-down="pendingStart = undefined">
                     <div class="flex divide-x divide-border-secondary">
                         <div
                             class="text-text-primary text-sm flex flex-col space-y-0.5 items-start py-2 px-2">
@@ -287,6 +309,11 @@ watch(open, (value) => {
                             >
                         </div>
                         <div class="pl-2">
+                            <DateRangeInputs
+                                class="px-3 pt-3"
+                                :start="modelValue.start?.toString() ?? null"
+                                :end="modelValue.end?.toString() ?? null"
+                                @apply="setRange" />
                             <RangeCalendar
                                 v-model="modelValue"
                                 initial-focus

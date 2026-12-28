@@ -37,6 +37,57 @@ test('date range picker labels and navigates reporting periods', async ({ page }
     await expect(range).toContainText('Last 14 Days');
 });
 
+test('selecting one day in the date range picker reports that day', async ({ page, ctx }) => {
+    await updateOrganizationSettingViaApi(ctx, { date_format: 'hyphen-separated-yyyy-mm-dd' });
+    await goToReporting(page);
+    const range = page.getByTestId('date_range_picker_display');
+    const startDate = page.getByLabel('Start date');
+    const day = page.locator('[data-reka-calendar-cell-trigger][data-value$="-10"]').first();
+    await expect(range).toContainText('Last 14 Days');
+
+    const requestedEnds: string[] = [];
+    page.on('request', (request) => {
+        const url = new URL(request.url());
+        const end = url.searchParams.get('end');
+        if (url.pathname.endsWith('/time-entries/aggregate') && end) requestedEnds.push(end);
+    });
+
+    // A preset replaces a range that is only half selected
+    await range.click();
+    await page.getByRole('button', { name: 'Previous page' }).click();
+    await day.click();
+    await page.getByRole('button', { name: 'Last 14 Days' }).last().click();
+    await expect(startDate).not.toBeVisible();
+    await expect(range).toContainText('Last 14 Days');
+
+    // Escape cancels the selection
+    await range.click();
+    await page.getByRole('button', { name: 'Previous page' }).click();
+    await day.click();
+    await page.keyboard.press('Escape');
+    await expect(startDate).not.toBeVisible();
+    await expect(range).toContainText('Last 14 Days');
+
+    // Closing the picker after one day selects only that day
+    await range.click();
+    await page.getByRole('button', { name: 'Previous page' }).click();
+    const selected = (await day.getAttribute('data-value'))!;
+    await day.click();
+    await expect(startDate).toHaveValue(selected);
+    await expect(range).toContainText('Last 14 Days');
+    await Promise.all([
+        waitForReportingUpdate(page),
+        page.getByRole('heading', { name: 'Reporting' }).click(),
+    ]);
+    await expect(range).toHaveText(selected);
+    await range.click();
+    await expect(startDate).toHaveValue(selected);
+    await expect(page.getByLabel('End date')).toHaveValue(selected);
+
+    expect(requestedEnds).toContain(`${selected}T23:59:59Z`);
+    expect(requestedEnds).not.toContain('Invalid Date');
+});
+
 // ──────────────────────────────────────────────────
 // Project Multiselect Dropdown Tests
 // ──────────────────────────────────────────────────
