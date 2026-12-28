@@ -1,6 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import { Head, usePage } from '@inertiajs/vue3';
+import AuthenticationCard from '@/Components/AuthenticationCard.vue';
+import AuthenticationCardLogo from '@/Components/AuthenticationCardLogo.vue';
+import Banner from '@/Components/Banner.vue';
 import Login from '@/Pages/Auth/Login.vue';
+import PrimaryButton from '@/packages/ui/src/Buttons/PrimaryButton.vue';
 import SecondaryButton from '@/packages/ui/src/Buttons/SecondaryButton.vue';
 
 const props = defineProps<{
@@ -9,6 +14,15 @@ const props = defineProps<{
     ssoUrl: string;
     ssoEnforced: boolean;
 }>();
+
+const page = usePage<{
+    flash?: {
+        message?: string;
+    };
+}>();
+
+// The password form of the core stays hidden until someone asks for it
+const showPasswordForm = ref(false);
 
 // Like the register form, so new users start in their own timezone
 const loginUrl = computed(() => {
@@ -23,16 +37,47 @@ const logIn = () => {
 </script>
 
 <template>
-    <Login :can-reset-password="canResetPassword" :status="status">
+    <Login v-if="showPasswordForm" :can-reset-password="canResetPassword" :status="status">
         <template #alternatives>
             <div class="mt-6 pt-6 border-t border-card-border">
                 <SecondaryButton class="w-full justify-center" @click="logIn">
                     Log in with Moonly
                 </SecondaryButton>
-                <p v-if="ssoEnforced" class="mt-4 text-sm text-center text-text-secondary">
-                    Password login is only for administrators.
-                </p>
             </div>
         </template>
     </Login>
+
+    <template v-else>
+        <Head title="Log in" />
+
+        <AuthenticationCard>
+            <template #logo>
+                <AuthenticationCardLogo />
+            </template>
+
+            <template #actions>
+                <button
+                    type="button"
+                    class="py-8 text-text-secondary text-sm font-medium opacity-90 hover:opacity-100 transition"
+                    @click="showPasswordForm = true">
+                    {{ ssoEnforced ? 'Administrator login' : 'Log in with email and password' }}
+                </button>
+            </template>
+
+            <Banner card />
+
+            <div v-if="status" class="mb-4 font-medium text-sm text-green-400">
+                {{ status }}
+            </div>
+            <div
+                v-if="page.props.flash?.message"
+                class="bg-red-400 text-black text-center w-full px-3 py-1 mb-4 rounded-lg">
+                {{ page.props.flash?.message }}
+            </div>
+
+            <PrimaryButton type="button" class="w-full justify-center" @click="logIn">
+                Log in with Moonly
+            </PrimaryButton>
+        </AuthenticationCard>
+    </template>
 </template>
