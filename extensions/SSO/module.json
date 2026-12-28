@@ -1,0 +1,9 @@
+{
+    "name": "SSO",
+    "alias": "sso",
+    "description": "Moonly's OpenID Connect single sign-on",
+    "keywords": [],
+    "priority": 0,
+    "providers": ["Extensions\\SSO\\App\\Providers\\SSOServiceProvider"],
+    "files": []
+}

@@ -1,0 +1,13 @@
+# The root phpstan.neon only covers app/. Run from the repository root:
+# vendor/bin/phpstan analyse --memory-limit=2G -c extensions/SSO/phpstan.neon
+includes:
+    - ../../phpstan.neon
+
+parameters:
+    paths!:
+        - app/
+    databaseMigrationsPath:
+        - ../../database/migrations
+        - database/migrations
+    # The root file ignores an error that doesn't occur here
+    reportUnmatchedIgnoredErrors: false
