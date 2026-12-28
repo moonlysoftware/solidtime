@@ -1086,11 +1086,97 @@ test('test that export dropdown shows all export options', async ({ page, ctx })
     await expect(page.getByRole('menuitem', { name: 'Export as ODS' })).toBeVisible();
 });
 
+// ──────────────────────────────────────────────────
+// Task Link Tests
+// ──────────────────────────────────────────────────
+
+test('test that a task name in the overview opens its project', async ({ page, ctx }) => {
+    const suffix = Math.floor(Math.random() * 10000);
+    const project = await createProjectViaApi(ctx, { name: `Task Link Project ${suffix}` });
+    const taskName = `Task Link ${suffix}`;
+    const task = await createTaskViaApi(ctx, { name: taskName, project_id: project.id });
+    await createTimeEntryViaApi(ctx, { duration: '1h', projectId: project.id, taskId: task.id });
+    await createTimeEntryViaApi(ctx, { duration: '2h' });
+    // Group by task, and by project within the task
+    await page.addInitScript(() => {
+        localStorage.setItem('reporting-group', 'task');
+        localStorage.setItem('reporting-sub-group', 'project');
+    });
+
+    await goToReporting(page);
+    const report = page.getByTestId('reporting_view');
+    await expect(report.getByText('No Task', { exact: true }).last()).toBeVisible();
+    await expect(report.getByRole('link', { name: 'No Task' })).toHaveCount(0);
+
+    await report.getByRole('link', { name: taskName, exact: true }).click();
+    await page.waitForURL(`**/projects/${project.id}`);
+    await expect(page.getByText(project.name).first()).toBeVisible();
+});
+
+test('test that a task within a project group opens its project', async ({ page, ctx }) => {
+    const suffix = Math.floor(Math.random() * 10000);
+    const project = await createProjectViaApi(ctx, { name: `Sub Task Project ${suffix}` });
+    const taskName = `Sub Task Link ${suffix}`;
+    const task = await createTaskViaApi(ctx, { name: taskName, project_id: project.id });
+    await createTimeEntryViaApi(ctx, { duration: '1h', projectId: project.id, taskId: task.id });
+
+    await goToReporting(page);
+    const report = page.getByTestId('reporting_view');
+    await expect(report.getByText(project.name, { exact: true }).last()).toBeVisible();
+    await report.getByRole('button', { name: '1', exact: true }).click();
+    await report.getByRole('link', { name: taskName, exact: true }).click();
+    await page.waitForURL(`**/projects/${project.id}`);
+});
+
 // =============================================
 // Employee Permission Tests
 // =============================================
 
 test.describe('Employee Reporting Restrictions', () => {
+    test('employee sees why a task of an inaccessible project has no link', async ({
+        ctx,
+        employee,
+    }) => {
+        const suffix = Math.floor(Math.random() * 10000);
+        const employeeCtx = { ...ctx, memberId: employee.memberId };
+        const privateProject = await createProjectViaApi(ctx, {
+            name: `Private Project ${suffix}`,
+            is_public: false,
+        });
+        const privateTask = await createTaskViaApi(ctx, {
+            name: `Private Task ${suffix}`,
+            project_id: privateProject.id,
+        });
+        const publicProject = await createPublicProjectViaApi(ctx, {
+            name: `Public Project ${suffix}`,
+        });
+        const publicTask = await createTaskViaApi(ctx, {
+            name: `Public Task ${suffix}`,
+            project_id: publicProject.id,
+        });
+        for (const task of [privateTask, publicTask]) {
+            await createTimeEntryViaApi(employeeCtx, {
+                duration: '1h',
+                projectId: task.project_id,
+                taskId: task.id,
+            });
+        }
+        await employee.page.addInitScript(() => {
+            localStorage.setItem('reporting-group', 'task');
+            localStorage.setItem('reporting-sub-group', 'project');
+        });
+
+        await employee.page.goto(PLAYWRIGHT_BASE_URL + '/reporting');
+        const report = employee.page.getByTestId('reporting_view');
+        await expect(report.getByText('Unknown Task')).toBeVisible();
+        await expect(report.getByText('You do not have access to this project')).toHaveCount(1);
+        await expect(report.getByRole('link', { name: 'Unknown Task' })).toHaveCount(0);
+
+        await report.getByRole('link', { name: publicTask.name, exact: true }).click();
+        await employee.page.waitForURL(`**/projects/${publicProject.id}`);
+        await expect(employee.page.getByText(publicProject.name).first()).toBeVisible();
+    });
+
     test('employee can access overview reporting and sees own data', async ({ ctx, employee }) => {
         // Owner creates a time entry
         await createBareTimeEntryViaApi(ctx, 'Owner report entry', '2h');

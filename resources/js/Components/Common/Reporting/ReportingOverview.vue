@@ -51,6 +51,8 @@ import { useNotificationsStore } from '@/utils/notification';
 import type { ExportFormat } from '@/types/reporting';
 import { getRandomColorWithSeed } from '@/packages/ui/src/utils/color';
 import { useProjectsQuery } from '@/utils/useProjectsQuery';
+import { useTasksQuery } from '@/utils/useTasksQuery';
+import { getTaskProjectLink } from '@/utils/taskProjectLink';
 import { useAggregatedTimeEntriesQuery } from '@/utils/useAggregatedTimeEntriesQuery';
 import type { TagMatchType } from '@/types/reporting';
 
@@ -212,7 +214,8 @@ async function downloadExport(format: ExportFormat) {
     }
 }
 
-const { projects } = useProjectsQuery();
+const { projects, data: projectsResponse } = useProjectsQuery();
+const { data: tasksResponse } = useTasksQuery();
 const showExportModal = ref(false);
 const exportUrl = ref<string | null>(null);
 const showCreateReportModal = ref(false);
@@ -270,28 +273,34 @@ const groupedPieChartData = computed(() => {
     );
 });
 
+// Name of a table row. Tasks also link to their project.
+function getRowLabel(key: string | null, type: string | null) {
+    const description = getNameForReportingRowEntry(key, type, organization?.value?.date_format);
+    const link =
+        type === 'task'
+            ? getTaskProjectLink(key, tasksResponse.value?.data, projectsResponse.value?.data)
+            : null;
+    if (!link) return { description };
+    if ('projectId' in link) {
+        return { description, href: route('projects.show', { project: link.projectId }) };
+    }
+    return { description: link.taskName, unavailableReason: link.unavailableReason };
+}
+
 const tableData = computed(() => {
     return aggregatedTableTimeEntries.value?.grouped_data?.map((entry) => {
         return {
             key: entry.key,
             seconds: entry.seconds,
             cost: entry.cost,
-            description: getNameForReportingRowEntry(
-                entry.key,
-                aggregatedTableTimeEntries.value?.grouped_type ?? null,
-                organization?.value?.date_format
-            ),
+            ...getRowLabel(entry.key, aggregatedTableTimeEntries.value?.grouped_type ?? null),
             grouped_data:
                 entry.grouped_data?.map((el) => {
                     return {
                         key: el.key,
                         seconds: el.seconds,
                         cost: el.cost,
-                        description: getNameForReportingRowEntry(
-                            el.key,
-                            entry.grouped_type,
-                            organization?.value?.date_format
-                        ),
+                        ...getRowLabel(el.key, entry.grouped_type),
                     };
                 }) ?? [],
         };

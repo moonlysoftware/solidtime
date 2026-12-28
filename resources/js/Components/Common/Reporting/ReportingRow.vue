@@ -4,6 +4,7 @@ import { formatCents } from '@/packages/ui/src/utils/money';
 import GroupedItemsCountButton from '@/packages/ui/src/GroupedItemsCountButton.vue';
 import UpgradeLockedValue from '@/packages/ui/src/UpgradeLockedValue.vue';
 import { useBillableRatesLock } from '@/packages/ui/src/utils/useBillableRatesLock';
+import { Link } from '@inertiajs/vue3';
 import { ref, inject, type ComputedRef } from 'vue';
 import { twMerge } from 'tailwind-merge';
 import type { Organization } from '@/packages/api/src';
@@ -17,6 +18,9 @@ type GroupedData = {
     seconds: number;
     cost: number | null;
     description: string | null | undefined;
+    href?: string;
+    // Why there is no link, shown next to the name
+    unavailableReason?: string;
 };
 
 const props = defineProps<{
@@ -43,8 +47,14 @@ const { locked: billableRatesLocked } = useBillableRatesLock();
                 @click="expanded = !expanded">
                 {{ entry.grouped_data?.length }}
             </GroupedItemsCountButton>
-            <span>
+            <Link v-if="entry.href" :href="entry.href" class="hover:underline">
                 {{ entry.description }}
+            </Link>
+            <span v-else>
+                {{ entry.description }}
+            </span>
+            <span v-if="entry.unavailableReason" class="text-xs text-text-tertiary">
+                {{ entry.unavailableReason }}
             </span>
         </div>
         <div class="justify-end flex items-center" :class="!showCost ? 'pr-6' : ''">
