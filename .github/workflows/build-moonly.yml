@@ -119,6 +119,36 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      # Coolify does not notice a new image by itself. COOLIFY_WEBHOOK holds the
+      # deploy webhook URL of each Coolify resource that runs this image (web,
+      # scheduler, worker), one per line. Both secrets are repository secrets;
+      # without them the image is still pushed and the deploy is left to hand.
+      - name: "Deploy on Coolify"
+        if: github.event_name != 'pull_request'
+        env:
+          COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
+          COOLIFY_DEPLOY_APIKEY: ${{ secrets.COOLIFY_DEPLOY_APIKEY }}
+        run: |
+          if [ -z "$COOLIFY_WEBHOOK" ] || [ -z "$COOLIFY_DEPLOY_APIKEY" ]; then
+            echo "::notice::COOLIFY_WEBHOOK or COOLIFY_DEPLOY_APIKEY is not set; deploy by hand."
+            exit 0
+          fi
+          failed=0
+          count=0
+          while IFS= read -r url; do
+            [ -z "$url" ] && continue
+            count=$((count + 1))
+            # The URLs are secret, so report them by position only.
+            if curl --fail --silent --show-error --output /dev/null --max-time 60 \
+              -H "Authorization: Bearer $COOLIFY_DEPLOY_APIKEY" "$url"; then
+              echo "Deploy $count requested."
+            else
+              echo "::error::Deploy $count was refused by Coolify."
+              failed=1
+            fi
+          done <<< "$COOLIFY_WEBHOOK"
+          exit "$failed"
+
       - name: "Summary"
         if: github.event_name != 'pull_request'
         run: |
