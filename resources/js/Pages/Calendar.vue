@@ -11,7 +11,8 @@ import {
     type CreateProjectBody,
     type Project,
 } from '@/packages/api/src';
-import { TimeEntryCalendar } from '@/packages/ui/src';
+import { TimeEntryCalendar, type CalendarSuggestion } from '@/packages/ui/src';
+import { useGoogleCalendarSuggestions } from '@/utils/useGoogleCalendar';
 import type { ActivityPeriod } from '@/packages/ui/src/FullCalendar/activityTypes';
 import { isAllowedToPerformPremiumAction } from '@/utils/billing';
 import { useTagsStore } from '@/utils/useTags';
@@ -59,6 +60,11 @@ const { data: timeEntryResponse, isLoading: timeEntriesLoading } = useTimeEntrie
     calendarEnd
 );
 
+const { suggestions, markAsHandled, refreshSuggestions } = useGoogleCalendarSuggestions(
+    calendarStart,
+    calendarEnd
+);
+
 const currentTimeEntries = computed(() => {
     return timeEntryResponse?.value?.data || [];
 });
@@ -71,9 +77,11 @@ const {
 
 // Wrap mutations to match expected Promise<void> return type
 async function createTimeEntry(
-    entry: Omit<import('@/packages/api/src').TimeEntry, 'id' | 'organization_id' | 'user_id'>
+    entry: Omit<import('@/packages/api/src').TimeEntry, 'id' | 'organization_id' | 'user_id'>,
+    suggestion?: CalendarSuggestion
 ): Promise<void> {
-    await createTimeEntryMutation(entry);
+    const response = await createTimeEntryMutation(entry);
+    if (suggestion && response) await markAsHandled(suggestion, response.data.id);
 }
 
 async function updateTimeEntry(entry: import('@/packages/api/src').TimeEntry): Promise<void> {
@@ -82,6 +90,7 @@ async function updateTimeEntry(entry: import('@/packages/api/src').TimeEntry): P
 
 async function deleteTimeEntry(timeEntryId: string): Promise<void> {
     await deleteTimeEntryMutation(timeEntryId);
+    refreshSuggestions();
 }
 
 async function createTag(name: string) {
@@ -140,6 +149,9 @@ function onRefresh() {
             :create-project="createProject"
             :create-tag="createTag"
             :activity-periods="testActivityPeriods"
+            :suggestions="suggestions"
+            edit-suggestions-before-adding
+            @dismiss-suggestion="markAsHandled($event)"
             @dates-change="onDatesChange"
             @refresh="onRefresh" />
     </AppLayout>

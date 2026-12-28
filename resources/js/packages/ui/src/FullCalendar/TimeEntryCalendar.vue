@@ -26,7 +26,7 @@ import FullCalendarDayHeader from './FullCalendarDayHeader.vue';
 import CalendarToolbar from './CalendarToolbar.vue';
 import CalendarDayColumn from './CalendarDayColumn.vue';
 import SelectionRangeTooltip from './SelectionRangeTooltip.vue';
-import type { CalendarSettings } from './calendarSettings';
+import type { CalendarSettings, CalendarView } from './calendarSettings';
 import {
     ContextMenu,
     ContextMenuContent,
@@ -59,6 +59,7 @@ import { useCalendarNavigation } from './useCalendarNavigation';
 import { useCalendarEvents } from './useCalendarEvents';
 import { useActivityBoxes } from './useActivityBoxes';
 import { useSuggestionBoxes } from './useSuggestionBoxes';
+import { placeSuggestionsBesideEvents } from './suggestionLayout';
 import type { CalendarSuggestion } from './suggestionTypes';
 import { useEventDrag } from './useEventDrag';
 import { useEventResize } from './useEventResize';
@@ -107,7 +108,7 @@ const props = defineProps<{
     // Local date (YYYY-MM-DD) to open the calendar on, e.g. from a "Fix in calendar" deep link
     initialDate?: string | null;
     // Embedded uses (like the time list's suggestions) show one fixed day without the toolbar
-    initialView?: 'timeGridWeek' | 'timeGridDay';
+    initialView?: CalendarView;
     hideToolbar?: boolean;
     // Without the weekday and total row above the grid, e.g. when the day is named elsewhere
     hideDayHeader?: boolean;
@@ -117,11 +118,15 @@ const props = defineProps<{
     highlightedSuggestionId?: string | null;
     // Clicking a suggestion emits select-suggestion instead of opening the create modal
     selectableSuggestions?: boolean;
+    // Accepting a suggestion opens the prefilled create modal instead of emitting accept-suggestion
+    editSuggestionsBeforeAdding?: boolean;
     // Where to scroll to when the calendar opens, instead of an hour before now
     initialScrollTime?: string | null;
 
+    // suggestion: the suggestion the create modal was opened with
     createTimeEntry: (
-        entry: Omit<TimeEntry, 'id' | 'organization_id' | 'user_id'>
+        entry: Omit<TimeEntry, 'id' | 'organization_id' | 'user_id'>,
+        suggestion?: CalendarSuggestion
     ) => Promise<void>;
     updateTimeEntry: (entry: TimeEntry) => Promise<void>;
     deleteTimeEntry: (timeEntryId: string) => Promise<void>;
@@ -138,6 +143,7 @@ const newEventDefaults = ref<{
     task_id?: string | null;
     billable?: boolean;
 } | null>(null);
+const openedSuggestion = ref<CalendarSuggestion | null>(null);
 const showCreateBreakModal = ref(false);
 const newBreakStart = ref<Dayjs | null>(null);
 const newBreakEnd = ref<Dayjs | null>(null);
@@ -152,6 +158,7 @@ const scrollerRef = ref<HTMLElement | null>(null);
 const calendarSettings = useLocalStorage<CalendarSettings>(
     'solidtime:calendar-settings',
     {
+        view: 'timeGridWeek',
         snapMinutes: 15,
         startHour: 0,
         endHour: 24,
@@ -202,8 +209,13 @@ const {
     // treat the bare date as UTC midnight, landing on the previous local day
     // for negative UTC offsets
     initialDate: props.initialDate ? getLocalizedDayJsFromMinutes(props.initialDate, 0) : null,
-    initialView: props.initialView,
+    initialView: props.initialView ?? calendarSettings.value.view,
 });
+
+function onViewChange(view: string) {
+    calendarSettings.value.view = view as CalendarView;
+    handleChangeView(view);
+}
 
 const cssBackground = useCssVariable('--color-bg-background');
 
@@ -412,7 +424,8 @@ for (const type of ['click', 'keydown'] as const) {
 
 function acceptSuggestion(suggestion: CalendarSuggestion) {
     if (pressClosedLayer) return;
-    emit('accept-suggestion', suggestion);
+    if (props.editSuggestionsBeforeAdding) openSuggestionModal(suggestion);
+    else emit('accept-suggestion', suggestion);
 }
 
 function dismissSuggestion(suggestion: CalendarSuggestion) {
@@ -469,8 +482,21 @@ function openSuggestionModal(suggestion: CalendarSuggestion) {
         task_id: suggestion.taskId ?? null,
         billable: suggestion.billable,
     };
+    openedSuggestion.value = suggestion;
     showCreateTimeEntryModal.value = true;
 }
+
+const dayLayouts = computed(() => {
+    const byDay: Record<string, ReturnType<typeof placeSuggestionsBesideEvents>> = {};
+    for (const day of viewDays.value) {
+        const dayStr = day.format('YYYY-MM-DD');
+        byDay[dayStr] = placeSuggestionsBesideEvents(
+            eventsByDay.value[dayStr] || NO_DAY_EVENTS,
+            suggestionBoxesForDay(dayStr)
+        );
+    }
+    return byDay;
+});
 
 // Shared empty lists so days without entries keep a stable prop
 const NO_DAY_EVENTS: never[] = [];
@@ -569,6 +595,7 @@ watch(showCreateTimeEntryModal, (value) => {
         newEventStart.value = null;
         newEventEnd.value = null;
         newEventDefaults.value = null;
+        openedSuggestion.value = null;
         clearSelection();
         emit('refresh');
     }
@@ -824,7 +851,9 @@ function getEventTimeRange(
         <TimeEntryCreateModal
             v-model:show="showCreateTimeEntryModal"
             :enable-estimated-time="enableEstimatedTime"
-            :create-time-entry="createTimeEntry"
+            :create-time-entry="
+                (entry) => createTimeEntry(entry as any, openedSuggestion ?? undefined)
+            "
             :create-client="createClient"
             :create-project="createProject"
             :create-tag="createTag"
@@ -873,7 +902,7 @@ function getEventTimeRange(
                 @prev="handlePrev"
                 @next="handleNext"
                 @today="handleToday"
-                @change-view="handleChangeView"
+                @change-view="onViewChange"
                 @update:settings="onSettingsUpdate" />
 
             <ContextMenu v-model:open="contextMenuOpen">
@@ -994,7 +1023,7 @@ function getEventTimeRange(
                                                 dayHasActivityStatus(day.format('YYYY-MM-DD'))
                                             "
                                             :day-events="
-                                                eventsByDay[day.format('YYYY-MM-DD')] ||
+                                                dayLayouts[day.format('YYYY-MM-DD')]?.dayEvents ??
                                                 NO_DAY_EVENTS
                                             "
                                             :get-event-style="getEventStyle"
@@ -1020,7 +1049,8 @@ function getEventTimeRange(
                                             "
                                             :now-indicator-top="nowIndicatorTop"
                                             :suggestion-boxes="
-                                                suggestionBoxesForDay(day.format('YYYY-MM-DD'))
+                                                dayLayouts[day.format('YYYY-MM-DD')]
+                                                    ?.suggestionBoxes ?? []
                                             "
                                             :get-suggestion-box-label="getSuggestionBoxLabel"
                                             :get-suggestion-activity="getSuggestionActivity"
@@ -1110,6 +1140,7 @@ function getEventTimeRange(
                 <ContextMenuContent class="min-w-[160px]">
                     <template v-if="contextMenuSuggestion">
                         <ContextMenuItem
+                            v-if="!editSuggestionsBeforeAdding"
                             class="space-x-3"
                             data-testid="calendar_suggestion_menu_accept"
                             @select="emit('accept-suggestion', contextMenuSuggestion)">

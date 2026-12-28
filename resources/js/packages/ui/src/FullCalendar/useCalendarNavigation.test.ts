@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { getDayJsInstance, getLocalizedDayJsFromMinutes } from '../utils/time';
 import { useCalendarNavigation } from './useCalendarNavigation';
+import type { CalendarView } from './calendarSettings';
 
-function navigationAt(date: string, initialView?: 'timeGridWeek' | 'timeGridDay') {
+function navigationAt(date: string, initialView?: CalendarView) {
     // Applies the configured first day of the week, like the app does on load.
     getDayJsInstance();
     return useCalendarNavigation({
@@ -47,5 +48,39 @@ describe('useCalendarNavigation weekNumber', () => {
         expect(weekNumber.value).toBe(53);
         handleNext();
         expect(weekNumber.value).toBe(1);
+    });
+});
+
+describe('useCalendarNavigation work week', () => {
+    const format = (days: { format: (template: string) => string }[]) =>
+        days.map((day) => day.format('ddd D'));
+
+    test('shows Monday to Friday and moves a full week at a time', () => {
+        const { viewDays, handleNext, handlePrev } = navigationAt('2026-09-23', 'timeGridWorkWeek');
+        expect(format(viewDays.value)).toEqual(['Mon 21', 'Tue 22', 'Wed 23', 'Thu 24', 'Fri 25']);
+        handleNext();
+        expect(format(viewDays.value)).toEqual(['Mon 28', 'Tue 29', 'Wed 30', 'Thu 1', 'Fri 2']);
+        handlePrev();
+        handlePrev();
+        expect(format(viewDays.value)).toEqual(['Mon 14', 'Tue 15', 'Wed 16', 'Thu 17', 'Fri 18']);
+    });
+
+    test('still requests the data of the full week', () => {
+        const onDatesChange = vi.fn();
+        const { emitDatesChange } = useCalendarNavigation({
+            onDatesChange,
+            scrollToCurrentTime: vi.fn(),
+            initialDate: getLocalizedDayJsFromMinutes('2026-09-23', 0),
+            initialView: 'timeGridWorkWeek',
+        });
+        emitDatesChange();
+        const { start, end } = onDatesChange.mock.calls[0]![0];
+        expect(end.diff(start, 'day')).toBe(7);
+    });
+
+    test('opens the full week for a link to a weekend day', () => {
+        const { activeView, viewDays } = navigationAt('2026-09-26', 'timeGridWorkWeek');
+        expect(activeView.value).toBe('timeGridWeek');
+        expect(format(viewDays.value)).toContain('Sat 26');
     });
 });

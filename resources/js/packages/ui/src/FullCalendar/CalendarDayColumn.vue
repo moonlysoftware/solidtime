@@ -222,6 +222,8 @@ const emit = defineEmits<{
                             :style="{
                                 top: sbox.top + 'px',
                                 height: sbox.height + 'px',
+                                left: sbox.left,
+                                width: sbox.width,
                             }"
                             data-testid="calendar_suggestion"
                             @click="emit('open-suggestion', sbox.suggestion)"

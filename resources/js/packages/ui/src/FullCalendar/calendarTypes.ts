@@ -55,5 +55,8 @@ export interface SuggestionBox {
     dateStr: string;
     top: number;
     height: number;
+    /** Set when it shares the day column, see placeSuggestionsBesideEvents */
+    left?: string;
+    width?: string;
     suggestion: CalendarSuggestion;
 }

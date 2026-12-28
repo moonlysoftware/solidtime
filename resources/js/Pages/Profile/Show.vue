@@ -10,6 +10,7 @@ import UpdateProfileInformationForm from '@/Pages/Profile/Partials/UpdateProfile
 import type { AppSession, Session } from '@/types/jetstream';
 import ApiTokensForm from '@/Pages/Profile/Partials/ApiTokensForm.vue';
 import ThemeForm from '@/Pages/Profile/Partials/ThemeForm.vue';
+import GoogleCalendarForm from '@/Pages/Profile/Partials/GoogleCalendarForm.vue';
 import NotificationSettingsForm from '@/Pages/Profile/Partials/NotificationSettingsForm.vue';
 import { useUserQuery } from '@/utils/useUserQuery';
 import { computed } from 'vue';
@@ -49,6 +50,8 @@ const confirmsWithPassword = computed(() => user.value?.confirms_with_password ?
 
                     <SectionBorder />
                 </div>
+
+                <GoogleCalendarForm />
 
                 <template v-if="confirmsWithPassword">
                     <div>
