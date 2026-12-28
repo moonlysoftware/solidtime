@@ -139,13 +139,22 @@ jobs:
             [ -z "$url" ] && continue
             count=$((count + 1))
             # The URLs are secret, so report them by position only.
-            if curl --fail --silent --show-error --output /dev/null --max-time 60 \
-              -H "Authorization: Bearer $COOLIFY_DEPLOY_APIKEY" "$url"; then
-              echo "Deploy $count requested."
-            else
-              echo "::error::Deploy $count was refused by Coolify."
-              failed=1
-            fi
+            # Coolify's deploy webhook takes GET or POST depending on the
+            # version and the kind of URL, so fall back to POST on a 405.
+            status=""
+            for method in GET POST; do
+              status=$(curl --silent --output /dev/null --max-time 60 -X "$method" \
+                --write-out '%{http_code}' \
+                -H "Authorization: Bearer $COOLIFY_DEPLOY_APIKEY" "$url") || status="000"
+              [ "$status" = "405" ] || break
+            done
+            case "$status" in
+              2*) echo "Deploy $count requested (HTTP $status)." ;;
+              *)
+                echo "::error::Deploy $count was refused by Coolify (HTTP $status)."
+                failed=1
+                ;;
+            esac
           done <<< "$COOLIFY_WEBHOOK"
           exit "$failed"
 
