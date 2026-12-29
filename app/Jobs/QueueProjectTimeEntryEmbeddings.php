@@ -15,7 +15,10 @@ class QueueProjectTimeEntryEmbeddings implements ShouldBeUnique, ShouldQueue
     use Dispatchable;
     use Queueable;
 
-    public function __construct(public string $projectId, public ?string $afterId = null) {}
+    public function __construct(public string $projectId, public ?string $afterId = null)
+    {
+        $this->onQueue(config('services.gateway.queue'));
+    }
 
     public function uniqueId(): string
     {

@@ -7,6 +7,8 @@ return [
         'url' => env('GATEWAY_URL', 'https://gateway.moonly.ai/v1'),
         'key' => env('GATEWAY_API_KEY'),
         'embedding_model' => env('GATEWAY_EMBEDDING_MODEL', 'qwen3-embedding-8b'),
+        // Own queue, so that indexing many entries after an import does not delay emails and imports
+        'queue' => env('GATEWAY_QUEUE', 'embeddings'),
     ],
 
     'google_calendar' => [
