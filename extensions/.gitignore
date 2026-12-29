@@ -1,0 +1,4 @@
+# The root .gitignore ignores everything in this directory, because upstream's
+# extensions live in private repositories. Moonly's own extension is part of this fork.
+!.gitignore
+!SSO/
