@@ -15,6 +15,7 @@ import { getRandomColorWithSeed } from '@/packages/ui/src/utils/color';
 import { useReportingStore } from '@/utils/useReporting';
 import { Head } from '@inertiajs/vue3';
 import { useTheme } from '@/utils/theme';
+import { getReportingTableColumns } from '@/utils/reportingTableColumns';
 
 const sharedSecret = ref<string | null>(null);
 
@@ -227,7 +228,9 @@ onMounted(async () => {
                         and
                         <strong class="px-2">{{ getGroupLabel(subGroup) }}</strong>
                     </div>
-                    <div class="grid items-center" style="grid-template-columns: 1fr 100px 150px">
+                    <div
+                        class="grid items-center"
+                        :style="{ gridTemplateColumns: getReportingTableColumns(true) }">
                         <div
                             class="contents [&>*]:border-card-background-separator [&>*]:border-b [&>*]:bg-tertiary [&>*]:pb-1.5 [&>*]:pt-1 text-text-secondary text-sm">
                             <div class="pl-6">Name</div>

@@ -13,6 +13,7 @@ import {
     createTimeEntryOnDateViaApi,
     createTimeEntryWithTimestampsViaApi,
     createPublicProjectViaApi,
+    createPlaceholderMemberViaImportApi,
     updateOrganizationSettingViaApi,
 } from './utils/api';
 
@@ -36,6 +37,19 @@ test('date range picker labels and navigates reporting periods', async ({ page }
     // does not necessarily trigger another aggregate request.
     await next.click();
     await expect(range).toContainText('Last 14 Days');
+});
+
+test('date range picker shows the number of a whole week', async ({ page }) => {
+    await goToReporting(page);
+    const range = page.getByTestId('date_range_picker_display');
+    await expect(range).toContainText('Last 14 Days');
+    await expect(range).not.toContainText(/W\d/);
+
+    await range.click();
+    await page.getByRole('button', { name: 'Last Week' }).click();
+    await expect(range).toContainText(/Last Week\s*· W\d{1,2}/);
+    await page.getByTestId('date_range_picker_previous').click();
+    await expect(range).toContainText(/\d – .*\d\s*· W\d{1,2}/);
 });
 
 test('selecting one day in the date range picker reports that day', async ({ page, ctx }) => {
@@ -501,6 +515,30 @@ test('test that member multiselect dropdown shows current member and filters rep
 
     // Verify data is still shown (since all entries belong to this member)
     await expect(page.getByTestId('reporting_view').getByText(projectName)).toBeVisible();
+});
+
+test('test that the member filter hides members without an account', async ({ page, ctx }) => {
+    const formerName = 'Former ' + Math.floor(Math.random() * 10000);
+    await createPlaceholderMemberViaImportApi(ctx, formerName);
+
+    await goToReporting(page);
+    const trigger = page.getByRole('button', { name: 'Members' }).first();
+    const former = page.getByRole('option').filter({ hasText: formerName });
+    await trigger.click();
+    await expect(page.getByRole('option').filter({ hasText: 'John Doe' })).toBeVisible();
+    await expect(former).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Show former members (1)' }).click();
+    await Promise.all([former.click(), waitForReportingUpdate(page)]);
+    await page.keyboard.press('Escape');
+    await expect(trigger.getByText('1')).toBeVisible();
+
+    // A selected member stays in the list, so that it can be deselected
+    await trigger.click();
+    await page.getByRole('button', { name: 'Hide former members' }).click();
+    await expect(former).toBeVisible();
+    await former.click();
+    await expect(former).toHaveCount(0);
 });
 
 test('test that member multiselect search filters the option list', async ({ page }) => {
@@ -1134,14 +1172,144 @@ test('test that the chart splits billable and non-billable time and follows the 
     }).toPass({ timeout: 15000 });
 });
 
+test('test that the summary shows totals and averages days with tracked time', async ({
+    page,
+    ctx,
+}) => {
+    const project = await createProjectViaApi(ctx, {
+        name: 'SummaryProj ' + Math.floor(Math.random() * 10000),
+        is_billable: true,
+        billable_rate: 10000,
+    });
+    const daysAgo = (days: number) =>
+        new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    // 3 hours on one day and 1 hour on another day, of the 14 days in the report
+    for (const [day, start, end, billable] of [
+        [daysAgo(2), '08:00:00', '10:00:00', true],
+        [daysAgo(2), '10:00:00', '11:00:00', false],
+        [daysAgo(4), '08:00:00', '09:00:00', true],
+    ] as const) {
+        await createTimeEntryWithTimestampsViaApi(ctx, {
+            start: `${day}T${start}Z`,
+            end: `${day}T${end}Z`,
+            billable,
+            projectId: project.id,
+        });
+    }
+
+    await goToReporting(page);
+    const summary = page.getByTestId('reporting_summary');
+    await expect(summary).toContainText('Total Hours4:00:00');
+    await expect(summary).toContainText('Billable Hours3:00:00 (75,00%)');
+    await expect(summary).toContainText('Amount300,00 EUR');
+    await expect(summary).toContainText('Average Daily Hours2:00:00');
+});
+
+// ──────────────────────────────────────────────────
+// Sorting Tests
+// ──────────────────────────────────────────────────
+
+test('test that the table can be sorted by name, duration and cost', async ({ page, ctx }) => {
+    // The order by name, duration and cost is different for each column
+    for (const [name, duration, billable_rate] of [
+        ['Sort A', '2h', 1000],
+        ['Sort B', '3h', 2000],
+        ['Sort C', '1h', 9000],
+    ] as const) {
+        const project = await createProjectViaApi(ctx, { name, is_billable: true, billable_rate });
+        await createTimeEntryViaApi(ctx, { duration, projectId: project.id, billable: true });
+    }
+
+    await goToReporting(page);
+    const view = page.getByTestId('reporting_view');
+    const expectOrder = (...names: string[]) =>
+        expect(view.getByText(/^Sort [ABC]$/)).toHaveText(names.map((name) => `Sort ${name}`));
+    // Most hours first by default
+    await expectOrder('B', 'A', 'C');
+
+    await view.getByRole('button', { name: 'Duration sorted descending' }).click();
+    await expectOrder('C', 'A', 'B');
+    await view.getByRole('button', { name: 'Name not sorted' }).click();
+    await expectOrder('A', 'B', 'C');
+    await view.getByRole('button', { name: 'Name sorted ascending' }).click();
+    await expectOrder('C', 'B', 'A');
+    await view.getByRole('button', { name: 'Duration not sorted' }).click();
+    await expectOrder('B', 'A', 'C');
+    await view.getByRole('button', { name: 'Cost not sorted' }).click();
+    await expectOrder('C', 'B', 'A');
+
+    // The choice is remembered
+    await page.reload();
+    await expect(view.getByRole('button', { name: 'Cost sorted descending' })).toBeVisible();
+    await expectOrder('C', 'B', 'A');
+});
+
+test('test that the pie chart shows billable time first and can show the groups', async ({
+    page,
+    ctx,
+}) => {
+    const project = await createProjectViaApi(ctx, { name: 'Pie Project' });
+    await createTimeEntryViaApi(ctx, { duration: '1h', projectId: project.id });
+
+    await goToReporting(page);
+    const divideBy = page.getByRole('radiogroup', { name: 'Divide pie chart by' });
+    await expect(divideBy.getByRole('radio', { name: 'Billable' })).toBeChecked();
+    await divideBy.getByRole('radio', { name: 'Projects' }).click();
+    await expect(divideBy.getByRole('radio', { name: 'Projects' })).toBeChecked();
+
+    // The choice is remembered
+    await page.reload();
+    await expect(divideBy.getByRole('radio', { name: 'Projects' })).toBeChecked();
+});
+
 // ──────────────────────────────────────────────────
 // Task Link Tests
 // ──────────────────────────────────────────────────
 
-test('test that a task name in the overview opens its project', async ({ page, ctx }) => {
+test('test that a task in the overview opens its time entries of the same period', async ({
+    page,
+    ctx,
+}) => {
     const suffix = Math.floor(Math.random() * 10000);
     const project = await createProjectViaApi(ctx, { name: `Task Link Project ${suffix}` });
     const taskName = `Task Link ${suffix}`;
+    const task = await createTaskViaApi(ctx, { name: taskName, project_id: project.id });
+    const lastWeek = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    for (const [description, day, taskId] of [
+        ['Task today', new Date().toISOString().slice(0, 10), task.id],
+        ['Task last week', lastWeek, task.id],
+        ['Other last week', lastWeek, undefined],
+    ] as const) {
+        await createTimeEntryWithTimestampsViaApi(ctx, {
+            description,
+            start: `${day}T00:00:00Z`,
+            end: `${day}T00:30:00Z`,
+            projectId: project.id,
+            taskId,
+        });
+    }
+
+    await goToReporting(page);
+    const range = page.getByTestId('date_range_picker_display');
+    await range.click();
+    await page.getByRole('button', { name: 'Last Week' }).click();
+    const report = page.getByTestId('reporting_view');
+    await report.getByRole('button', { name: `Show details of ${project.name}` }).click();
+    await expect(report.getByRole('link', { name: 'No Task' })).toHaveCount(0);
+    await report.getByRole('link', { name: taskName, exact: true }).click();
+
+    await page.waitForURL(`**/reporting/detailed?task=${task.id}`);
+    await expect(range).toContainText('Last Week');
+    await expect(page.getByRole('button', { name: 'Tasks' }).first().getByText('1')).toBeVisible();
+    await expect(page.getByText('Task last week').first()).toBeVisible();
+    await expect(page.getByText('Other last week')).toHaveCount(0);
+    await expect(page.getByText('Task today')).toHaveCount(0);
+});
+
+test('test that a group by task also links to the time entries', async ({ page, ctx }) => {
+    const suffix = Math.floor(Math.random() * 10000);
+    const project = await createProjectViaApi(ctx, { name: `Task Group Project ${suffix}` });
+    const taskName = `Task Group ${suffix}`;
     const task = await createTaskViaApi(ctx, { name: taskName, project_id: project.id });
     await createTimeEntryViaApi(ctx, { duration: '1h', projectId: project.id, taskId: task.id });
     await createTimeEntryViaApi(ctx, { duration: '2h' });
@@ -1155,25 +1323,8 @@ test('test that a task name in the overview opens its project', async ({ page, c
     const report = page.getByTestId('reporting_view');
     await expect(report.getByText('No Task', { exact: true }).last()).toBeVisible();
     await expect(report.getByRole('link', { name: 'No Task' })).toHaveCount(0);
-
     await report.getByRole('link', { name: taskName, exact: true }).click();
-    await page.waitForURL(`**/projects/${project.id}`);
-    await expect(page.getByText(project.name).first()).toBeVisible();
-});
-
-test('test that a task within a project group opens its project', async ({ page, ctx }) => {
-    const suffix = Math.floor(Math.random() * 10000);
-    const project = await createProjectViaApi(ctx, { name: `Sub Task Project ${suffix}` });
-    const taskName = `Sub Task Link ${suffix}`;
-    const task = await createTaskViaApi(ctx, { name: taskName, project_id: project.id });
-    await createTimeEntryViaApi(ctx, { duration: '1h', projectId: project.id, taskId: task.id });
-
-    await goToReporting(page);
-    const report = page.getByTestId('reporting_view');
-    await expect(report.getByText(project.name, { exact: true }).last()).toBeVisible();
-    await report.getByRole('button', { name: '1', exact: true }).click();
-    await report.getByRole('link', { name: taskName, exact: true }).click();
-    await page.waitForURL(`**/projects/${project.id}`);
+    await page.waitForURL(`**/reporting/detailed?task=${task.id}`);
 });
 
 // =============================================
@@ -1221,7 +1372,7 @@ test.describe('Employee Reporting Restrictions', () => {
         await expect(report.getByRole('link', { name: 'Unknown Task' })).toHaveCount(0);
 
         await report.getByRole('link', { name: publicTask.name, exact: true }).click();
-        await employee.page.waitForURL(`**/projects/${publicProject.id}`);
+        await employee.page.waitForURL(`**/reporting/detailed?task=${publicTask.id}`);
         await expect(employee.page.getByText(publicProject.name).first()).toBeVisible();
     });
 
@@ -1309,7 +1460,12 @@ test.describe('Employee Reporting Restrictions', () => {
         });
 
         // Cost column header should NOT be visible
-        await expect(employee.page.getByText('Cost', { exact: true })).not.toBeVisible();
+        await expect(employee.page.getByRole('button', { name: /^Cost/ })).not.toBeVisible();
+
+        // The summary should be visible without the amount
+        const summary = employee.page.getByTestId('reporting_summary');
+        await expect(summary).toContainText('Total Hours1:00:00');
+        await expect(summary).not.toContainText('Amount');
     });
 
     test('employee can see Cost column when employees_can_see_billable_rates is enabled', async ({
@@ -1339,7 +1495,7 @@ test.describe('Employee Reporting Restrictions', () => {
         });
 
         // Cost column header should be visible
-        await expect(employee.page.getByText('Cost', { exact: true })).toBeVisible();
+        await expect(employee.page.getByRole('button', { name: /^Cost/ })).toBeVisible();
 
         // 1h at 100.00/h billable rate = 100.00 cost (shown in row and total)
         await expect(employee.page.getByText('100,00 EUR').first()).toBeVisible();

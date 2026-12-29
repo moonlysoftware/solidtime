@@ -2,12 +2,14 @@
 import { formatReportingDuration } from '@/packages/ui/src/utils/time';
 import { formatCents } from '@/packages/ui/src/utils/money';
 import GroupedItemsCountButton from '@/packages/ui/src/GroupedItemsCountButton.vue';
+import { ChevronDownIcon } from '@heroicons/vue/20/solid';
 import UpgradeLockedValue from '@/packages/ui/src/UpgradeLockedValue.vue';
 import { useBillableRatesLock } from '@/packages/ui/src/utils/useBillableRatesLock';
 import { Link } from '@inertiajs/vue3';
 import { ref, inject, type ComputedRef } from 'vue';
 import { twMerge } from 'tailwind-merge';
 import type { Organization } from '@/packages/api/src';
+import { getReportingTableColumns } from '@/utils/reportingTableColumns';
 
 type AggregatedGroupedData = GroupedData & {
     grouped_data?: GroupedData[] | null;
@@ -44,8 +46,12 @@ const { locked: billableRatesLocked } = useBillableRatesLock();
             <GroupedItemsCountButton
                 v-if="entry.grouped_data && entry.grouped_data?.length > 0"
                 :expanded="expanded"
+                :aria-expanded="expanded"
+                :aria-label="`${expanded ? 'Hide' : 'Show'} details of ${entry.description}`"
                 @click="expanded = !expanded">
-                {{ entry.grouped_data?.length }}
+                <ChevronDownIcon
+                    class="h-5 w-5 transition-transform"
+                    :class="expanded ? 'rotate-180' : ''" />
             </GroupedItemsCountButton>
             <Link v-if="entry.href" :href="entry.href" class="hover:underline">
                 {{ entry.description }}
@@ -87,7 +93,7 @@ const { locked: billableRatesLocked } = useBillableRatesLock();
         v-if="expanded && entry.grouped_data"
         :class="showCost ? 'col-span-3' : 'col-span-2'"
         class="grid bg-tertiary"
-        :style="`grid-template-columns: 1fr 150px ${showCost ? '150px' : ''}`">
+        :style="{ gridTemplateColumns: getReportingTableColumns(!!showCost) }">
         <ReportingRow
             v-for="subEntry in entry.grouped_data"
             :key="subEntry.key ?? 'none'"

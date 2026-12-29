@@ -19,12 +19,14 @@ import ReportingTabNavbar from '@/Components/Common/Reporting/ReportingTabNavbar
 import ReportingRow from '@/Components/Common/Reporting/ReportingRow.vue';
 import PageTitle from '@/Components/Common/PageTitle.vue';
 import ReportingChart from '@/Components/Common/Reporting/ReportingChart.vue';
+import ReportingSummary from '@/Components/Common/Reporting/ReportingSummary.vue';
 import ReportingGroupBySelect from '@/Components/Common/Reporting/ReportingGroupBySelect.vue';
 import MainContainer from '@/packages/ui/src/MainContainer.vue';
 import ReportingExportModal from '@/Components/Common/Reporting/ReportingExportModal.vue';
 import ReportingPieChart from '@/Components/Common/Reporting/ReportingPieChart.vue';
+import ReportingPieSwitch from '@/Components/Common/Reporting/ReportingPieSwitch.vue';
 import ReportingFilterBar from '@/Components/Common/Reporting/ReportingFilterBar.vue';
-import { SecondaryButton } from '@/packages/ui/src';
+import { SecondaryButton, useCssVariable } from '@/packages/ui/src';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -52,7 +54,17 @@ import type { ExportFormat } from '@/types/reporting';
 import { getRandomColorWithSeed } from '@/packages/ui/src/utils/color';
 import { useProjectsQuery } from '@/utils/useProjectsQuery';
 import { useTasksQuery } from '@/utils/useTasksQuery';
-import { getTaskProjectLink } from '@/utils/taskProjectLink';
+import { getTaskReportLink } from '@/utils/taskReportLink';
+import { indexBy } from '@/utils/indexBy';
+import { getBillablePieData } from '@/utils/billablePie';
+import { getReportingTableColumns } from '@/utils/reportingTableColumns';
+import {
+    REPORTING_DESC_FIRST_COLUMNS,
+    type ReportingSortColumn,
+    sortReportingRows,
+} from '@/utils/reportingSort';
+import { useTableSortState } from '@/utils/useTableSortState';
+import SortableTableHeaderCell from '@/Components/Common/SortableTableHeaderCell.vue';
 import { useAggregatedTimeEntriesQuery } from '@/utils/useAggregatedTimeEntriesQuery';
 import type { TagMatchType } from '@/types/reporting';
 
@@ -156,8 +168,14 @@ const tableQueryParams = computed<AggregatedTimeEntriesQueryParams>(() => {
     };
 });
 
+// The summary needs days. Up to a month these are the params of the graph, so both share one request.
+const dayQueryParams = computed<AggregatedTimeEntriesQueryParams>(() => {
+    return { ...graphQueryParams.value, group: 'day' };
+});
+
 const { data: graphResponse } = useAggregatedTimeEntriesQuery('graph', graphQueryParams);
 const { data: tableResponse } = useAggregatedTimeEntriesQuery('table', tableQueryParams);
+const { data: dayResponse } = useAggregatedTimeEntriesQuery('graph', dayQueryParams);
 
 const aggregatedGraphTimeEntries = computed<AggregatedTimeEntries | undefined>(() => {
     return graphResponse.value?.data as AggregatedTimeEntries | undefined;
@@ -165,6 +183,10 @@ const aggregatedGraphTimeEntries = computed<AggregatedTimeEntries | undefined>((
 
 const aggregatedTableTimeEntries = computed<AggregatedTimeEntries | undefined>(() => {
     return tableResponse.value?.data as AggregatedTimeEntries | undefined;
+});
+
+const aggregatedDayTimeEntries = computed<AggregatedTimeEntries | undefined>(() => {
+    return dayResponse.value?.data as AggregatedTimeEntries | undefined;
 });
 
 const reportProperties = computed(() => {
@@ -215,8 +237,13 @@ async function downloadExport(format: ExportFormat) {
     }
 }
 
-const { projects, data: projectsResponse } = useProjectsQuery();
+const { data: projectsResponse } = useProjectsQuery();
 const { data: tasksResponse } = useTasksQuery();
+// Undefined while loading
+const projectsById = computed(
+    () => projectsResponse.value && indexBy(projectsResponse.value.data, 'id')
+);
+const tasksById = computed(() => tasksResponse.value && indexBy(tasksResponse.value.data, 'id'));
 const showExportModal = ref(false);
 const exportUrl = ref<string | null>(null);
 const showCreateReportModal = ref(false);
@@ -262,8 +289,7 @@ const groupedPieChartData = computed(() => {
             ) {
                 color = '#CCCCCC';
             } else if (aggregatedTableTimeEntries.value?.grouped_type === 'project') {
-                color =
-                    projects.value?.find((project) => project.id === entry.key)?.color ?? '#CCCCCC';
+                color = projectsById.value?.get(entry.key ?? '')?.color ?? '#CCCCCC';
             }
             return {
                 value: entry.seconds,
@@ -274,16 +300,36 @@ const groupedPieChartData = computed(() => {
     );
 });
 
-// Name of a table row. Tasks also link to their project.
+const pieType = useStorage<'billable' | 'group'>('reporting-pie-type', 'billable');
+const pieOptions = computed(() => {
+    const groupLabel = groupByOptions.find((option) => option.value === group.value)?.label;
+    return [
+        { value: 'billable' as const, label: 'Billable' },
+        // Grouping by billable gives the same chart twice
+        ...(groupLabel && group.value !== 'billable'
+            ? [{ value: 'group' as const, label: groupLabel }]
+            : []),
+    ];
+});
+const chartColor = useCssVariable('--theme-color-chart');
+const pieChartData = computed(() =>
+    pieType.value === 'group' && group.value !== 'billable'
+        ? groupedPieChartData.value
+        : getBillablePieData(
+              aggregatedDayTimeEntries.value?.grouped_data,
+              chartColor.value,
+              organization?.value?.number_format
+          )
+);
+
+// Name of a table row. Tasks also link to their time entries. The period is shared by both pages.
 function getRowLabel(key: string | null, type: string | null) {
     const description = getNameForReportingRowEntry(key, type, organization?.value?.date_format);
     const link =
-        type === 'task'
-            ? getTaskProjectLink(key, tasksResponse.value?.data, projectsResponse.value?.data)
-            : null;
+        type === 'task' ? getTaskReportLink(key, tasksById.value, projectsById.value) : null;
     if (!link) return { description };
-    if ('projectId' in link) {
-        return { description, href: route('projects.show', { project: link.projectId }) };
+    if ('taskId' in link) {
+        return { description, href: route('reporting.detailed', { task: link.taskId }) };
     }
     return { description: link.taskName, unavailableReason: link.unavailableReason };
 }
@@ -306,6 +352,36 @@ const tableData = computed(() => {
                 }) ?? [],
         };
     });
+});
+
+const { tableState: sortState, handleSort } = useTableSortState<ReportingSortColumn>(
+    'reporting-sort',
+    { sortColumn: 'duration', sortDirection: 'desc' }
+);
+
+function toggleSort(column: ReportingSortColumn) {
+    const { sortColumn, sortDirection } = sortState.value;
+    if (sortColumn === column) {
+        handleSort(column, sortDirection === 'asc' ? 'desc' : 'asc');
+    } else {
+        handleSort(column, REPORTING_DESC_FIRST_COLUMNS.has(column) ? 'desc' : 'asc');
+    }
+}
+
+// The rows within a group follow the same order
+const sortedTableData = computed(() => {
+    const { sortColumn, sortDirection } = sortState.value;
+    const table = aggregatedTableTimeEntries.value;
+    const rows = (tableData.value ?? []).map((row, index) => ({
+        ...row,
+        grouped_data: sortReportingRows(
+            row.grouped_data,
+            table?.grouped_data?.[index]?.grouped_type ?? null,
+            sortColumn,
+            sortDirection
+        ),
+    }));
+    return sortReportingRows(rows, table?.grouped_type ?? null, sortColumn, sortDirection);
 });
 
 const { locked: billableRatesLocked } = useBillableRatesLock();
@@ -402,7 +478,15 @@ const { locked: billableRatesLocked } = useBillableRatesLock();
         v-model:start-date="startDate"
         v-model:end-date="endDate" />
     <MainContainer>
-        <div class="pt-10 w-full px-3 relative">
+        <ReportingSummary
+            class="mt-6"
+            :total="aggregatedTableTimeEntries"
+            :days="aggregatedDayTimeEntries"
+            :show-cost="showBillableRate"
+            :currency="getOrganizationCurrencyString()"></ReportingSummary>
+    </MainContainer>
+    <MainContainer>
+        <div class="pt-6 w-full px-3 relative">
             <ReportingChart
                 :grouped-type="aggregatedGraphTimeEntries?.grouped_type ?? null"
                 :grouped-data="aggregatedGraphTimeEntries?.grouped_data ?? null"></ReportingChart>
@@ -426,14 +510,36 @@ const { locked: billableRatesLocked } = useBillableRatesLock();
                 </div>
                 <div
                     class="grid items-center"
-                    :style="`grid-template-columns: 1fr 100px ${showBillableRate ? '150px' : ''}`">
+                    :style="{ gridTemplateColumns: getReportingTableColumns(showBillableRate) }">
                     <div
                         class="contents [&>*]:border-card-background-separator [&>*]:border-b [&>*]:bg-secondary [&>*]:pb-1.5 [&>*]:pt-1 text-text-tertiary text-sm">
-                        <div class="pl-6">Name</div>
-                        <div class="text-right" :class="!showBillableRate ? 'pr-6' : ''">
+                        <SortableTableHeaderCell
+                            column="name"
+                            class="pl-6"
+                            v-bind="sortState"
+                            :desc-first-columns="REPORTING_DESC_FIRST_COLUMNS"
+                            @sort="toggleSort">
+                            Name
+                        </SortableTableHeaderCell>
+                        <!-- Reversed, so that the label lines up with the numbers below it -->
+                        <SortableTableHeaderCell
+                            column="duration"
+                            class="flex-row-reverse pl-0"
+                            :class="showBillableRate ? 'pr-0' : 'pr-6'"
+                            v-bind="sortState"
+                            :desc-first-columns="REPORTING_DESC_FIRST_COLUMNS"
+                            @sort="toggleSort">
                             Duration
-                        </div>
-                        <div v-if="showBillableRate" class="text-right pr-6">Cost</div>
+                        </SortableTableHeaderCell>
+                        <SortableTableHeaderCell
+                            v-if="showBillableRate"
+                            column="cost"
+                            class="flex-row-reverse pl-0 pr-6"
+                            v-bind="sortState"
+                            :desc-first-columns="REPORTING_DESC_FIRST_COLUMNS"
+                            @sort="toggleSort">
+                            Cost
+                        </SortableTableHeaderCell>
                     </div>
                     <template
                         v-if="
@@ -441,7 +547,7 @@ const { locked: billableRatesLocked } = useBillableRatesLock();
                             aggregatedTableTimeEntries.grouped_data?.length > 0
                         ">
                         <ReportingRow
-                            v-for="entry in tableData"
+                            v-for="entry in sortedTableData"
                             :key="entry.key ?? 'none'"
                             :currency="getOrganizationCurrencyString()"
                             :show-cost="showBillableRate"
@@ -491,7 +597,11 @@ const { locked: billableRatesLocked } = useBillableRatesLock();
                 </div>
             </div>
             <div class="px-2 lg:px-4">
-                <ReportingPieChart :data="groupedPieChartData"></ReportingPieChart>
+                <ReportingPieSwitch
+                    v-if="pieOptions.length > 1"
+                    v-model="pieType"
+                    :options="pieOptions" />
+                <ReportingPieChart :data="pieChartData"></ReportingPieChart>
             </div>
         </div>
     </MainContainer>

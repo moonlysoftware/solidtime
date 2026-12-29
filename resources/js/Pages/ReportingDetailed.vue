@@ -70,7 +70,9 @@ const endDate = useSessionStorage<string>(
 const selectedTags = ref<string[]>([]);
 const selectedProjects = ref<string[]>([]);
 const selectedMembers = ref<string[]>([]);
-const selectedTasks = ref<string[]>([]);
+// A task in the overview opens this page with only its own time entries
+const initialTask = new URLSearchParams(window.location.search).get('task');
+const selectedTasks = ref<string[]>(initialTask ? [initialTask] : []);
 const selectedClients = ref<string[]>([]);
 const tagMatchType = ref<TagMatchType>('contains');
 const billable = ref<'true' | 'false' | null>(null);

@@ -141,6 +141,8 @@ const emit = defineEmits(['update:modelValue', 'changed', 'submit']);
                             </ComboboxItem>
                         </ComboboxVirtualizer>
                     </ComboboxViewport>
+                    <!-- inside the content: everything outside of it is hidden for screen readers -->
+                    <slot name="footer"></slot>
                 </ComboboxContent>
             </ComboboxRoot>
         </template>

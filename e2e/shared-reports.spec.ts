@@ -390,7 +390,9 @@ test('test that shared report respects tag filter', async ({ page, ctx }) => {
     await createBareTimeEntryViaApi(ctx, 'Entry no tags', '2h');
 
     await goToReporting(page);
-    await expect(page.getByTestId('reporting_view').getByText('Total')).toBeVisible();
+    await expect(
+        page.getByTestId('reporting_view').getByText('Total', { exact: true })
+    ).toBeVisible();
 
     // Filter by tag A
     await page.getByRole('button', { name: 'Tags' }).first().click();
@@ -452,7 +454,9 @@ test('test that shared report with billable filter only shows billable entries',
     await createTimeEntryWithBillableStatusViaApi(ctx, false, '2h');
 
     await goToReporting(page);
-    await expect(page.getByTestId('reporting_view').getByText('Total')).toBeVisible();
+    await expect(
+        page.getByTestId('reporting_view').getByText('Total', { exact: true })
+    ).toBeVisible();
 
     // Filter by billable only
     await page.getByRole('combobox').filter({ hasText: 'Billable' }).click();
@@ -496,7 +500,7 @@ test('test that creating a report with an expiration date works', async ({ page,
 
     // Open the save report modal
     await page.getByRole('button', { name: 'Save Report' }).click();
-    await page.getByLabel('Name').fill(reportName);
+    await page.getByLabel('Name', { exact: true }).fill(reportName);
 
     // The "Public" checkbox should be checked by default, showing the date picker
     const datePicker = page
@@ -547,7 +551,7 @@ test('test that editing a report to make it public with expiration date works', 
 
     // Open the save report modal and create a private report
     await page.getByRole('button', { name: 'Save Report' }).click();
-    await page.getByLabel('Name').fill(reportName);
+    await page.getByLabel('Name', { exact: true }).fill(reportName);
 
     // Uncheck "Public" to create a private report
     await page.getByLabel('Public').click();
@@ -655,7 +659,7 @@ test('test that shared report with No Tag filter shows entries without tags', as
     await createBareTimeEntryViaApi(ctx, 'Entry without tags', '2h');
 
     await goToReporting(page);
-    await expect(page.getByText('Total')).toBeVisible();
+    await expect(page.getByText('Total', { exact: true })).toBeVisible();
 
     // Filter by "No Tag"
     await page.getByRole('button', { name: 'Tags' }).first().click();
