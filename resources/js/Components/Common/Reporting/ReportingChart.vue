@@ -2,7 +2,12 @@
 import VChart, { THEME_KEY } from 'vue-echarts';
 import { computed, provide, inject, shallowRef, type ComputedRef } from 'vue';
 import LinearGradient from 'zrender/lib/graphic/LinearGradient';
-import { formatDate, formatReportingDuration, formatWeek } from '@/packages/ui/src/utils/time';
+import {
+    formatDate,
+    formatReportingDuration,
+    formatWeek,
+    getDayJsInstance,
+} from '@/packages/ui/src/utils/time';
 import { use } from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
 import { BarChart } from 'echarts/charts';
@@ -14,7 +19,8 @@ import {
 } from 'echarts/components';
 import type { AggregatedTimeEntries, Organization } from '@/packages/api/src';
 import { useCssVariable } from '@/packages/ui/src';
-import { getBillableSplit } from '@/utils/billableSplit';
+import { getBillableSplit, NON_BILLABLE_COLOR } from '@/utils/billableSplit';
+import { formatAxisDuration, formatBarTotal, getDurationAxis } from '@/utils/reportingChartAxis';
 
 use([CanvasRenderer, BarChart, TitleComponent, GridComponent, TooltipComponent, LegendComponent]);
 
@@ -33,9 +39,13 @@ const xAxisLabels = computed(() => {
     if (props.groupedType === 'week') {
         return props?.groupedData?.map((el) => formatWeek(el.key));
     }
-    return props?.groupedData?.map((el) =>
-        formatDate(el.key ?? '', organization?.value?.date_format)
-    );
+    return props?.groupedData?.map((el) => {
+        const date = formatDate(el.key ?? '', organization?.value?.date_format);
+        // On a line of its own, so that as many dates fit next to each other as before
+        return props.groupedType === 'day'
+            ? `${getDayJsInstance()(el.key).format('ddd')}\n${date}`
+            : date;
+    });
 });
 const accentColor = useCssVariable('--theme-color-chart');
 const labelColor = useCssVariable('--color-text-secondary');
@@ -87,9 +97,6 @@ const seriesData = computed(() => {
     });
 });
 
-// Zinc 500, distinguishable from the accent color in light and dark mode, also when color blind
-const NON_BILLABLE_COLOR = '#71717a';
-
 function formatSeconds(seconds: number) {
     return formatReportingDuration(
         seconds,
@@ -97,6 +104,23 @@ function formatSeconds(seconds: number) {
         organization?.value?.number_format
     );
 }
+
+const totals = computed(() => props.groupedData?.map((el) => el.seconds) ?? []);
+const durationAxis = computed(() => getDurationAxis(Math.max(0, ...totals.value)));
+
+// Total above each bar. Labels that do not fit next to each other are left out.
+const totalLabel = computed(() => ({
+    label: {
+        show: true,
+        position: 'top',
+        color: labelColor.value,
+        fontFamily: 'Inter, sans-serif',
+        fontSize: 11,
+        formatter: ({ dataIndex }: { dataIndex: number }) =>
+            formatBarTotal(totals.value[dataIndex] ?? 0, organization?.value?.number_format),
+    },
+    labelLayout: { hideOverlap: true },
+}));
 
 // Two stacked series, or null when the data has no split
 const splitSeries = computed(() => {
@@ -122,6 +146,8 @@ const splitSeries = computed(() => {
             stack: 'time',
             itemStyle: { color: NON_BILLABLE_COLOR, borderRadius: rounded },
             data: split.map(({ nonBillable }) => nonBillable),
+            // The last series is the top of the stack
+            ...totalLabel.value,
         },
     ];
 });
@@ -158,10 +184,10 @@ const option = computed(() => ({
         },
     },
     grid: {
-        top: splitSeries.value ? 32 : 0,
+        top: splitSeries.value ? 48 : 24,
         right: 0,
         bottom: 50,
-        left: 0,
+        left: 52,
     },
     backgroundColor: 'transparent',
     xAxis: {
@@ -180,7 +206,8 @@ const option = computed(() => ({
             fontSize: 12,
             fontWeight: 400,
             color: labelColor.value,
-            margin: 16,
+            margin: 14,
+            lineHeight: 16,
             fontFamily: 'Inter, sans-serif',
         },
         axisTick: {
@@ -189,8 +216,14 @@ const option = computed(() => ({
     },
     yAxis: {
         type: 'value',
+        min: 0,
+        ...durationAxis.value,
         axisLabel: {
-            show: false,
+            fontSize: 12,
+            color: labelColor.value,
+            fontFamily: 'Inter, sans-serif',
+            formatter: (seconds: number) =>
+                formatAxisDuration(seconds, organization?.value?.number_format),
         },
         splitLine: {
             lineStyle: {
@@ -205,6 +238,7 @@ const option = computed(() => ({
             tooltip: {
                 valueFormatter: formatSeconds,
             },
+            ...totalLabel.value,
         },
     ],
 }));

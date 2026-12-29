@@ -302,7 +302,7 @@ export async function saveAsSharedReport(
     reportName: string
 ): Promise<{ shareableLink: string }> {
     await page.getByRole('button', { name: 'Save Report' }).click();
-    await page.getByLabel('Name').fill(reportName);
+    await page.getByLabel('Name', { exact: true }).fill(reportName);
     // "Public" checkbox is checked by default
     const [response] = await Promise.all([
         page.waitForResponse(

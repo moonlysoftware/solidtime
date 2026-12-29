@@ -2,6 +2,9 @@ import type { AggregatedTimeEntries } from '@/packages/api/src';
 
 type GroupedData = AggregatedTimeEntries['grouped_data'];
 
+// Zinc 500, distinguishable from the accent color in light and dark mode, also when color blind
+export const NON_BILLABLE_COLOR = '#71717a';
+
 export type BillableSplit = { billable: number; nonBillable: number };
 
 /**

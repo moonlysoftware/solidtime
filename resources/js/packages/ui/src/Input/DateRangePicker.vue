@@ -16,6 +16,7 @@ import {
     type WeekStartDay,
 } from '@/packages/ui/src/utils/time';
 import { getDateRangeLabel, shiftDateRange, type DateRangeDirection } from '../utils/dateRange';
+import { getWeekNumberLabel } from '../utils/weekNumber';
 import { type Organization } from '@/packages/api/src';
 import { getUserTimezone } from '@/packages/ui/src/utils/settings';
 
@@ -176,6 +177,10 @@ const displayLabel = computed(() => {
     });
 });
 
+const weekNumberLabel = computed(() =>
+    startDay.value && endDay.value ? getWeekNumberLabel(startDay.value, endDay.value) : null
+);
+
 const nextRange = computed(() => {
     if (!startDay.value || !endDay.value) return undefined;
     return shiftDateRange(startDay.value, endDay.value, 1);
@@ -220,10 +225,20 @@ watch(open, (value) => {
                         type="button"
                         variant="ghost"
                         size="sm"
-                        :class="twMerge(triggerClass, !modelValue.start && 'text-muted-foreground')"
+                        :class="
+                            twMerge(
+                                triggerClass,
+                                // Fits a range of dates with its week number
+                                'w-72',
+                                !modelValue.start && 'text-muted-foreground'
+                            )
+                        "
                         data-testid="date_range_picker_display">
                         <CalendarIcon class="text-text-quaternary h-4 w-4 shrink-0" />
                         <span class="min-w-0 truncate">{{ displayLabel }}</span>
+                        <span v-if="weekNumberLabel" class="shrink-0 text-text-tertiary">
+                            &middot; {{ weekNumberLabel }}
+                        </span>
                     </Button>
                 </PopoverTrigger>
                 <PopoverContent class="w-auto p-0" @escape-key-down="pendingStart = undefined">

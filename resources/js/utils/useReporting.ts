@@ -1,11 +1,12 @@
 import { defineStore } from 'pinia';
-import { type Component } from 'vue';
+import { computed, type Component } from 'vue';
 import { getCurrentRole, getCurrentUser } from '@/utils/useUser';
 import { useProjectsQuery } from '@/utils/useProjectsQuery';
 import { useMembersQuery } from '@/utils/useMembersQuery';
 import { useTasksQuery } from '@/utils/useTasksQuery';
 import { useClientsQuery } from '@/utils/useClientsQuery';
 import { useTagsQuery } from '@/utils/useTagsQuery';
+import { indexBy } from '@/utils/indexBy';
 import { CheckCircleIcon, UserCircleIcon, UserGroupIcon } from '@heroicons/vue/20/solid';
 import {
     CalendarDaysIcon,
@@ -44,6 +45,12 @@ export const useReportingStore = defineStore('reporting', () => {
     const { clients } = useClientsQuery();
     const { tags } = useTagsQuery();
 
+    const projectsById = computed(() => indexBy(projects.value, 'id'));
+    const membersByUserId = computed(() => indexBy(members.value, 'user_id'));
+    const tasksById = computed(() => indexBy(tasks.value, 'id'));
+    const clientsById = computed(() => indexBy(clients.value, 'id'));
+    const tagsById = computed(() => indexBy(tags.value, 'id'));
+
     const emptyPlaceholder = {
         user: 'No User',
         project: 'No Project',
@@ -68,22 +75,22 @@ export const useReportingStore = defineStore('reporting', () => {
         }
 
         if (type === 'project') {
-            return projects.value.find((project) => project.id === key)?.name;
+            return projectsById.value.get(key)?.name;
         }
         if (type === 'user') {
             if (getCurrentRole() === 'employee') {
                 return getCurrentUser().name;
             }
-            return members.value.find((member) => member.user_id === key)?.name;
+            return membersByUserId.value.get(key)?.name;
         }
         if (type === 'task') {
-            return tasks.value.find((task) => task.id === key)?.name;
+            return tasksById.value.get(key)?.name;
         }
         if (type === 'client') {
-            return clients.value.find((client) => client.id === key)?.name;
+            return clientsById.value.get(key)?.name;
         }
         if (type === 'tag') {
-            return tags.value.find((tag) => tag.id === key)?.name;
+            return tagsById.value.get(key)?.name;
         }
         if (type === 'billable') {
             if (key === '0') {
