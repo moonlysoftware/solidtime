@@ -30,6 +30,8 @@ import ProjectEditModal from '@/Components/Common/Project/ProjectEditModal.vue';
 import { Badge } from '@/packages/ui/src';
 import { formatCents } from '../packages/ui/src/utils/money';
 import { getOrganizationCurrencyString } from '../utils/money';
+import { getProjectBillableRates } from '@/utils/projectBillableRate';
+import ProjectPlannedBillableRates from '@/Components/Common/Project/ProjectPlannedBillableRates.vue';
 import { useOrganizationQuery } from '@/utils/useOrganizationQuery';
 import { getCurrentOrganizationId } from '@/utils/useUser';
 import { useTableSortState } from '@/utils/useTableSortState';
@@ -53,9 +55,10 @@ const { projectMembers } = canViewProjectMembers()
 const showEditProjectModal = ref(false);
 
 const billableRateFormatted = computed(() => {
-    if (project.value?.billable_rate) {
+    const currentRate = project.value ? getProjectBillableRates(project.value).current : null;
+    if (currentRate !== null) {
         return formatCents(
-            project.value.billable_rate,
+            currentRate,
             getOrganizationCurrencyString(),
             organization.value?.currency_format,
             organization.value?.currency_symbol,
@@ -125,18 +128,23 @@ const billableRatesLocked = computed(() => !canUseBillableRates());
                     <UpgradeLockedBadge v-if="billableRatesLocked"
                         >Billable Rates</UpgradeLockedBadge
                     >
-                    <Badge v-else-if="project?.billable_rate">
+                    <Badge v-else-if="billableRateFormatted">
                         {{ billableRateFormatted }}
                         / h
                     </Badge>
                     <Badge
                         v-if="
-                            project?.is_billable && !project?.billable_rate && !billableRatesLocked
+                            project?.is_billable && !billableRateFormatted && !billableRatesLocked
                         ">
                         Default Rate
                     </Badge>
                     <Badge v-if="!project?.is_billable"> Non-Billable </Badge>
                     <Badge>{{ project?.is_public ? 'Public' : 'Private' }}</Badge>
+                    <ProjectPlannedBillableRates
+                        v-if="project?.is_billable && !billableRatesLocked"
+                        class="pt-1"
+                        :project="project"
+                        :organization="organization"></ProjectPlannedBillableRates>
                 </div>
             </nav>
             <div>

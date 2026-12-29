@@ -252,6 +252,7 @@ function updateFilteredResults() {
                     value: NO_PROJECT_ID,
                     client_id: null,
                     billable_rate: null,
+                    old_billable_rates: [],
                     is_archived: false,
                     is_billable: false,
                     expanded: false,

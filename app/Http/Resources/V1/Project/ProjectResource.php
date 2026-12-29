@@ -6,6 +6,7 @@ namespace App\Http\Resources\V1\Project;
 
 use App\Http\Resources\V1\BaseResource;
 use App\Models\Project;
+use App\Models\ProjectBillableRateHistory;
 use Illuminate\Http\Request;
 
 /**
@@ -25,7 +26,7 @@ class ProjectResource extends BaseResource
     /**
      * Transform the resource into an array.
      *
-     * @return array<string, string|bool|int|null>
+     * @return array<string, string|bool|int|null|array<int, array{billable_rate: int|null, valid_until: string}>>
      */
     public function toArray(Request $request): array
     {
@@ -42,6 +43,8 @@ class ProjectResource extends BaseResource
             'is_archived' => $this->resource->is_archived,
             /** Billable rate in cents per hour */
             'billable_rate' => $this->showBillableRate ? $this->resource->billable_rate : null,
+            /** Billable rates that apply to time entries that start before `valid_until`. The `billable_rate` of the project applies after the last one. */
+            'old_billable_rates' => $this->showBillableRate ? $this->oldBillableRates() : [],
             /** Project time entries billable default */
             'is_billable' => $this->resource->is_billable,
             /** Estimated time in seconds */
@@ -51,5 +54,20 @@ class ProjectResource extends BaseResource
             /** Whether the project is public */
             'is_public' => $this->resource->is_public,
         ];
+    }
+
+    /**
+     * @return array<int, array{billable_rate: int|null, valid_until: string}>
+     */
+    private function oldBillableRates(): array
+    {
+        return $this->resource->loadMissing('billableRateHistories')->billableRateHistories
+            ->sortBy('valid_until')
+            ->map(fn (ProjectBillableRateHistory $history): array => [
+                'billable_rate' => $history->billable_rate,
+                'valid_until' => $history->valid_until->toIso8601ZuluString(),
+            ])
+            ->values()
+            ->all();
     }
 }

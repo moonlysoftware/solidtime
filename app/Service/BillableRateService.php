@@ -8,9 +8,14 @@ use App\Enums\Role;
 use App\Models\Member;
 use App\Models\Organization;
 use App\Models\Project;
+use App\Models\ProjectBillableRateHistory;
 use App\Models\ProjectMember;
 use App\Models\TimeEntry;
+use Closure;
+use Illuminate\Contracts\Database\Query\Expression;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class BillableRateService
 {
@@ -41,12 +46,16 @@ class BillableRateService
             ->update(['billable_rate' => $projectMember->billable_rate]);
     }
 
-    public function updateTimeEntriesBillableRateForProject(Project $project): void
+    /**
+     * @param  Carbon|null  $from  Only update time entries that start at or after this time
+     */
+    public function updateTimeEntriesBillableRateForProject(Project $project, ?Carbon $from = null): void
     {
         TimeEntry::query()
             ->where('billable', '=', true)
             ->where('organization_id', '=', $project->organization_id)
             ->whereBelongsTo($project, 'project')
+            ->when($from !== null, fn (Builder $query): Builder => $query->where('start', '>=', $from))
             ->whereDoesntHave('member', function (Builder $query) use ($project): void {
                 /** @var Builder<Member> $query */
                 $query->whereHas('projectMembers', function (Builder $query) use ($project): void {
@@ -55,7 +64,7 @@ class BillableRateService
                         ->whereNotNull('billable_rate');
                 });
             })
-            ->update(['billable_rate' => $project->billable_rate]);
+            ->update(['billable_rate' => $this->projectRateExpression()]);
     }
 
     public function updateTimeEntriesBillableRateForMember(Member $member): void
@@ -73,6 +82,7 @@ class BillableRateService
                             ->where('member_id', '=', $member->getKey());
                     });
             })
+            ->whereDoesntHave('project.billableRateHistories', $this->historyWithRateFilter())
             ->update(['billable_rate' => $member->billable_rate]);
     }
 
@@ -94,7 +104,33 @@ class BillableRateService
                             ->whereRaw('member_id = time_entries.member_id');
                     });
             })
+            ->whereDoesntHave('project.billableRateHistories', $this->historyWithRateFilter())
             ->update(['billable_rate' => $organization->billable_rate]);
+    }
+
+    /**
+     * SQL version of Project::getBillableRateAt()
+     */
+    private function projectRateExpression(): Expression
+    {
+        $history = 'from project_billable_rate_histories where project_id = time_entries.project_id and valid_until > time_entries.start';
+
+        return DB::raw('case when exists (select 1 '.$history.')'.
+            ' then (select billable_rate '.$history.' order by valid_until limit 1)'.
+            ' else (select billable_rate from projects where projects.id = time_entries.project_id) end');
+    }
+
+    /**
+     * Time entries from before a rate change of the project keep the old project rate, even if the project has no rate now
+     *
+     * @return Closure(Builder<ProjectBillableRateHistory>): void
+     */
+    private function historyWithRateFilter(): Closure
+    {
+        return function (Builder $query): void {
+            $query->whereNotNull('billable_rate')
+                ->whereColumn('valid_until', '>', 'time_entries.start');
+        };
     }
 
     public function getBillableRateForTimeEntryWithGivenRelations(TimeEntry $timeEntry, ?ProjectMember $projectMember, ?Project $project, ?Member $member, ?Organization $organization): ?int
@@ -105,8 +141,12 @@ class BillableRateService
         if ($projectMember !== null && $projectMember->billable_rate !== null) {
             return $projectMember->billable_rate;
         }
-        if ($project !== null && $project->billable_rate !== null) {
-            return $project->billable_rate;
+        // This function does not query the database, so old rates are only used if the relation is loaded
+        $projectRate = $project?->relationLoaded('billableRateHistories') === true
+            ? $project->getBillableRateAt($timeEntry->start)
+            : $project?->billable_rate;
+        if ($projectRate !== null) {
+            return $projectRate;
         }
         if ($member !== null && $member->billable_rate !== null) {
             return $member->billable_rate;
@@ -137,8 +177,9 @@ class BillableRateService
             // Project rate
             /** @var Project|null $project */
             $project = Project::find($timeEntry->project_id);
-            if ($project !== null && $project->billable_rate !== null) {
-                return $project->billable_rate;
+            $projectRate = $project?->getBillableRateAt($timeEntry->start);
+            if ($projectRate !== null) {
+                return $projectRate;
             }
         }
         // Member rate

@@ -7,10 +7,13 @@ namespace Tests\Unit\Service\Import\Importers;
 use App\Jobs\RecalculateSpentTimeForProject;
 use App\Jobs\RecalculateSpentTimeForTask;
 use App\Models\Organization;
+use App\Models\Project;
 use App\Models\TimeEntry;
 use App\Service\Import\Importers\DefaultImporter;
 use App\Service\Import\Importers\ImportException;
 use App\Service\Import\Importers\TogglTimeEntriesImporter;
+use App\Service\ProjectBillableRateHistoryService;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -42,7 +45,7 @@ class TogglTimeEntriesImporterTest extends ImporterTestAbstract
         $queryLog = DB::getQueryLog();
 
         // Assert
-        $this->assertCount(24, $queryLog);
+        $this->assertCount(26, $queryLog);
         $testScenario = $this->checkTestScenarioAfterImportExcludingTimeEntries();
         $this->checkTimeEntries($testScenario);
         $this->assertSame(2, $report->timeEntriesCreated);
@@ -108,7 +111,7 @@ class TogglTimeEntriesImporterTest extends ImporterTestAbstract
         $queryLog = DB::getQueryLog();
 
         // Assert
-        $this->assertCount(14, $queryLog);
+        $this->assertCount(16, $queryLog);
         $testScenario = $this->checkTestScenarioAfterImportExcludingTimeEntries();
         $this->checkTimeEntries($testScenario);
         $this->assertSame(0, $report->timeEntriesCreated);
@@ -231,5 +234,25 @@ class TogglTimeEntriesImporterTest extends ImporterTestAbstract
             return;
         }
         $this->fail();
+    }
+
+    public function test_import_uses_old_billable_rate_of_project_for_time_entries_before_a_rate_change(): void
+    {
+        // Arrange
+        $organization = Organization::factory()->create();
+        $project = Project::factory()->forOrganization($organization)->create(['name' => 'AI', 'client_id' => null, 'billable_rate' => 13600]);
+        app(ProjectBillableRateHistoryService::class)->rateChanged($project, 10000, Carbon::parse('2026-07-27', 'Europe/Amsterdam')->utc());
+        $importer = new TogglTimeEntriesImporter;
+        $importer->init($organization);
+        $data = "User,Email,Client,Project,Task,Description,Billable,Start date,Start time,End date,End time,Duration,Tags\n".
+            "Peter,peter.test@email.test,,AI,,Old,Yes,2026-07-26,23:00:00,2026-07-26,23:30:00,00:30:00,\n".
+            "Peter,peter.test@email.test,,AI,,New,Yes,2026-07-27,00:00:00,2026-07-27,00:30:00,00:30:00,\n";
+
+        // Act
+        $importer->importData($data, 'Europe/Amsterdam');
+
+        // Assert
+        $this->assertSame(10000, TimeEntry::query()->where('description', '=', 'Old')->sole()->billable_rate);
+        $this->assertSame(13600, TimeEntry::query()->where('description', '=', 'New')->sole()->billable_rate);
     }
 }

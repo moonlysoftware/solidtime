@@ -16,9 +16,11 @@ import { useTasksQuery } from '@/utils/useTasksQuery';
 import { useProjectsStore } from '@/utils/useProjects';
 import TableRow from '@/Components/TableRow.vue';
 import ProjectEditModal from '@/Components/Common/Project/ProjectEditModal.vue';
+import ProjectPlannedBillableRates from '@/Components/Common/Project/ProjectPlannedBillableRates.vue';
 import UpgradeLockedBadge from '@/packages/ui/src/UpgradeLockedBadge.vue';
 import { formatCents } from '@/packages/ui/src/utils/money';
 import { getOrganizationCurrencyString } from '@/utils/money';
+import { getProjectBillableRates } from '@/utils/projectBillableRate';
 import EstimatedTimeProgress from '@/packages/ui/src/EstimatedTimeProgress.vue';
 import UpgradeBadge from '@/packages/ui/src/UpgradeBadge.vue';
 import { formatHumanReadableDuration } from '../../../packages/ui/src/utils/time';
@@ -64,9 +66,10 @@ const organization = inject<ComputedRef<Organization>>('organization');
 
 const billableRateInfo = computed(() => {
     if (props.project.is_billable) {
-        if (props.project.billable_rate) {
+        const currentRate = getProjectBillableRates(props.project).current;
+        if (currentRate !== null) {
             return formatCents(
-                props.project.billable_rate,
+                currentRate,
                 getOrganizationCurrencyString(),
                 organization?.value?.currency_format,
                 organization?.value?.currency_symbol,
@@ -138,7 +141,13 @@ const { locked: billableRatesLocked } = useBillableRatesLock();
                     v-if="showBillableRate"
                     class="whitespace-nowrap px-3 flex items-center text-sm text-text-primary">
                     <UpgradeLockedBadge v-if="billableRatesLocked" />
-                    <span v-else-if="billableRateInfo">{{ billableRateInfo }}</span>
+                    <div v-else-if="billableRateInfo">
+                        <span>{{ billableRateInfo }}</span>
+                        <ProjectPlannedBillableRates
+                            class="whitespace-normal"
+                            :project="project"
+                            :organization="organization"></ProjectPlannedBillableRates>
+                    </div>
                     <span v-else class="text-text-tertiary">--</span>
                 </div>
                 <div

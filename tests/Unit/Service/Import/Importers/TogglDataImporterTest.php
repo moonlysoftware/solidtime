@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Service\Import\Importers;
 
+use App\Models\Client;
 use App\Models\Organization;
 use App\Models\Project;
 use App\Models\ProjectMember;
@@ -278,5 +279,123 @@ class TogglDataImporterTest extends ImporterTestAbstract
             return;
         }
         $this->fail();
+    }
+
+    public function test_import_creates_archived_client_if_client_of_project_is_missing_in_clients_file(): void
+    {
+        // Arrange
+        $organization = Organization::factory()->create();
+        $importer = new TogglDataImporter;
+        $importer->init($organization);
+        $data = $this->buildTogglZipWithProjects([
+            ['id' => 401, 'name' => 'Old project 1', 'client_id' => 501, 'client_name' => 'Old Company', 'active' => false],
+            ['id' => 402, 'name' => 'Old project 2', 'client_id' => 501, 'client_name' => 'Old Company', 'active' => false],
+        ]);
+
+        // Act
+        $importer->importData($data, 'Europe/Vienna');
+
+        // Assert
+        $this->assertSame(1, $importer->getReport()->clientsCreated);
+        $client = Client::query()->whereBelongsTo($organization, 'organization')->sole();
+        $this->assertSame('Old Company', $client->name);
+        $this->assertNotNull($client->archived_at);
+        $projects = Project::query()->whereBelongsTo($organization, 'organization')->get();
+        $this->assertCount(2, $projects);
+        foreach ($projects as $project) {
+            $this->assertSame($client->getKey(), $project->client_id);
+        }
+    }
+
+    public function test_import_fails_if_client_of_project_is_missing_in_clients_file_and_has_no_name(): void
+    {
+        // Arrange
+        $organization = Organization::factory()->create();
+        $importer = new TogglDataImporter;
+        $importer->init($organization);
+        $data = $this->buildTogglZipWithProjects([
+            ['id' => 401, 'name' => 'Old project', 'client_id' => 501, 'client_name' => null, 'active' => false],
+        ]);
+
+        // Act
+        try {
+            $importer->importData($data, 'Europe/Vienna');
+        } catch (ImportException $e) {
+            // Assert
+            $this->assertSame('Client with ID 501 referenced by project "Old project" does not exist', $e->getMessage());
+            $this->assertSame(0, $importer->getReport()->projectsCreated);
+
+            return;
+        }
+        $this->fail();
+    }
+
+    public function test_import_archives_projects_that_are_not_active(): void
+    {
+        // Arrange
+        $organization = Organization::factory()->create();
+        $importer = new TogglDataImporter;
+        $importer->init($organization);
+        $data = $this->buildTogglZipWithProjects([
+            ['id' => 401, 'name' => 'Archived project', 'active' => false],
+            ['id' => 402, 'name' => 'Active project', 'active' => true],
+        ]);
+
+        // Act
+        $importer->importData($data, 'Europe/Vienna');
+
+        // Assert
+        $projects = Project::query()->whereBelongsTo($organization, 'organization')->get();
+        $this->assertCount(2, $projects);
+        $this->assertNotNull($projects->firstWhere('name', 'Archived project')->archived_at);
+        $this->assertNull($projects->firstWhere('name', 'Active project')->archived_at);
+    }
+
+    public function test_import_keeps_project_active_if_it_is_merged_with_an_archived_duplicate(): void
+    {
+        // Arrange
+        $organization = Organization::factory()->create();
+        $importer = new TogglDataImporter;
+        $importer->init($organization);
+        $data = $this->buildTogglZipWithProjects([
+            ['id' => 401, 'name' => 'Duplicate', 'active' => false, 'rate' => 50],
+            ['id' => 402, 'name' => 'Duplicate', 'active' => true, 'rate' => 75],
+        ]);
+
+        // Act
+        $importer->importData($data, 'Europe/Vienna');
+
+        // Assert
+        $project = Project::query()->whereBelongsTo($organization, 'organization')->sole();
+        $this->assertNull($project->archived_at);
+        $this->assertSame(7500, $project->billable_rate);
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $projects
+     */
+    private function buildTogglZipWithProjects(array $projects): string
+    {
+        $tempDir = TemporaryDirectory::make();
+        $zipPath = $tempDir->path('projects.zip');
+        $zip = new ZipArchive;
+        $zip->open($zipPath, ZipArchive::CREATE);
+        $zip->addFromString('clients.json', '[]');
+        $zip->addFromString('tags.json', '[]');
+        $zip->addFromString('workspace_users.json', '[]');
+        $zip->addFromString('projects.json', (string) json_encode(array_map(fn (array $project): array => array_merge([
+            'client_id' => null,
+            'client_name' => null,
+            'color' => '#ff0000',
+            'billable' => true,
+            'is_private' => false,
+            'rate' => null,
+        ], $project), $projects)));
+        foreach ($projects as $project) {
+            $zip->addFromString('projects_users/'.$project['id'].'.json', '[]');
+        }
+        $zip->close();
+
+        return (string) file_get_contents($zipPath);
     }
 }
