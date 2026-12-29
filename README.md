@@ -91,7 +91,10 @@ The database needs pgvector 0.8+ with HNSW support. The local and CI PostgreSQL 
 for an existing production database, install pgvector before running `php artisan migrate`.
 The migration enables the extension, so its database user needs permission to do that.
 
-Use an asynchronous `QUEUE_CONNECTION` and a running `php artisan queue:work` worker.
+Use an asynchronous `QUEUE_CONNECTION` and a running worker. Indexing uses its own queue `embeddings`
+(`GATEWAY_QUEUE`), so that it does not delay emails and imports. The worker has to process both, the
+default queue first: `php artisan queue:work --queue=default,embeddings`. Without `embeddings` in that
+list nothing is indexed.
 Run `php artisan embeddings:index` once to verify model access and queue existing projects,
 tasks and assigned entry descriptions. Laravel's scheduler runs `embeddings:index --recent`
 hourly, scanning

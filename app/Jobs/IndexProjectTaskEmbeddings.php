@@ -23,7 +23,10 @@ class IndexProjectTaskEmbeddings implements ShouldBeUnique, ShouldQueue
 
     public int $backoff = 30;
 
-    public function __construct(public string $type, public string $id) {}
+    public function __construct(public string $type, public string $id)
+    {
+        $this->onQueue(config('services.gateway.queue'));
+    }
 
     public function uniqueId(): string
     {

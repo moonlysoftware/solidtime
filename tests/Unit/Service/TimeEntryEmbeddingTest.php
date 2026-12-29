@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Service;
 
+use App\Jobs\IndexProjectTaskEmbeddings;
 use App\Jobs\IndexTimeEntryEmbedding;
 use App\Jobs\QueueProjectTimeEntryEmbeddings;
 use App\Models\Member;
@@ -55,5 +56,29 @@ class TimeEntryEmbeddingTest extends TestCaseWithDatabase
         $continuation->handle();
         Queue::assertPushed(IndexTimeEntryEmbedding::class, 251);
         $this->assertEqualsCanonicalizing($entries->pluck('id')->all(), Queue::pushed(IndexTimeEntryEmbedding::class)->pluck('id')->all());
+    }
+
+    public function test_indexing_uses_its_own_queue_so_that_emails_and_imports_are_not_delayed(): void
+    {
+        Queue::fake();
+        $project = Project::factory()->create();
+        $member = Member::factory()->forOrganization($project->organization)->create();
+        TimeEntry::factory()->forMember($member)->forProject($project)->createMany(250);
+
+        IndexProjectTaskEmbeddings::dispatch('project', $project->id);
+        (new QueueProjectTimeEntryEmbeddings($project->id))->handle();
+
+        Queue::assertPushedOn('embeddings', IndexProjectTaskEmbeddings::class);
+        Queue::assertPushedOn('embeddings', IndexTimeEntryEmbedding::class);
+        Queue::assertPushedOn('embeddings', QueueProjectTimeEntryEmbeddings::class);
+    }
+
+    public function test_queue_for_indexing_can_be_configured(): void
+    {
+        config(['services.gateway.queue' => 'custom']);
+
+        $this->assertSame('custom', (new IndexProjectTaskEmbeddings('project', 'id'))->queue);
+        $this->assertSame('custom', (new IndexTimeEntryEmbedding('id'))->queue);
+        $this->assertSame('custom', (new QueueProjectTimeEntryEmbeddings('id'))->queue);
     }
 }
