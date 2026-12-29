@@ -3,6 +3,7 @@ import {
     formatHumanReadableDuration,
     formatMonth,
     formatReportingDuration,
+    formatWeek,
     formatWeekRange,
 } from './time';
 
@@ -45,6 +46,19 @@ describe('formatReportingDuration', () => {
         expect(formatReportingDuration(seconds, 'hours-minutes-seconds-colon-separated')).toBe(
             '14:45:06'
         );
+    });
+});
+
+describe('formatWeek', () => {
+    test.each([
+        ['2024-12-30', 'Week 1'],
+        ['2025-12-29', 'Week 1'],
+        ['2026-12-21', 'Week 52'],
+        ['2026-12-28', 'Week 53'],
+        ['2027-01-04', 'Week 1'],
+        ['2027-12-27', 'Week 52'],
+    ])('uses the ISO week number for the week of %s', (date, expected) => {
+        expect(formatWeek(date)).toBe(expected);
     });
 });
 

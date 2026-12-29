@@ -1,11 +1,15 @@
 <script setup lang="ts">
+import type { Dayjs } from 'dayjs';
 import DateRangeNavigator from '../Input/DateRangeNavigator.vue';
+import CalendarPeriodPicker from './CalendarPeriodPicker.vue';
 import CalendarSettingsPopover from './CalendarSettingsPopover.vue';
 import type { CalendarSettings } from './calendarSettings';
 
 defineProps<{
     rangeLabel: string;
     monthLabel: string;
+    weekNumber: number;
+    viewDays: Dayjs[];
     activeView: string;
     settings: CalendarSettings;
 }>();
@@ -14,6 +18,7 @@ const emit = defineEmits<{
     prev: [];
     next: [];
     today: [];
+    'select-date': [date: Dayjs];
     'change-view': [view: string];
     'update:settings': [value: CalendarSettings];
 }>();
@@ -27,13 +32,17 @@ const emit = defineEmits<{
 
         <!-- Right: date range and settings (which holds the week/day view) -->
         <div class="flex items-center gap-1">
-            <DateRangeNavigator
-                :label="rangeLabel"
-                trigger-test-id="calendar-title"
-                trigger-aria-label="today"
-                @previous="emit('prev')"
-                @next="emit('next')"
-                @select="emit('today')" />
+            <DateRangeNavigator :label="rangeLabel" @previous="emit('prev')" @next="emit('next')">
+                <template #trigger="{ triggerClass }">
+                    <CalendarPeriodPicker
+                        :label="rangeLabel"
+                        :week-number="weekNumber"
+                        :view-days="viewDays"
+                        :trigger-class="triggerClass"
+                        @select-date="(date) => emit('select-date', date)"
+                        @today="emit('today')" />
+                </template>
+            </DateRangeNavigator>
             <CalendarSettingsPopover
                 :settings="settings"
                 :active-view="activeView"

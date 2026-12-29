@@ -16,7 +16,7 @@ async function openSettingsPopover(page: Page) {
 
 // Picks a view in the settings popover. Switching views reloads the calendar and remounts the
 // toolbar, which can close a popover that just opened, so the whole pick is retried.
-async function selectCalendarView(page: Page, view: 'Week' | 'Day') {
+async function selectCalendarView(page: Page, view: 'Week' | 'Work week' | 'Day') {
     await expect(async () => {
         if (!(await page.getByText('Calendar Settings').isVisible())) {
             await page.getByRole('button', { name: 'Calendar settings' }).click();
@@ -270,7 +270,8 @@ test.describe('Calendar Toolbar', () => {
         expect(awayHeaders).not.toEqual(initialHeaders);
 
         // Click today
-        await page.getByRole('button', { name: 'today', exact: true }).click();
+        await getCalendarTitle(page).click();
+        await page.getByRole('button', { name: 'Today', exact: true }).click();
         await expect(page.locator('.fc')).toBeVisible();
 
         const todayHeaders = await getHeaderTexts();
@@ -296,6 +297,19 @@ test.describe('Calendar Toolbar', () => {
 
         // Week view should show multiple day columns again
         await expect(page.locator('.fc-col-header-cell')).not.toHaveCount(1);
+    });
+
+    test('work week view hides the weekend and persists across reload', async ({ page }) => {
+        await goToCalendar(page);
+        await expect(page.locator('.fc-col-header-cell')).toHaveCount(7);
+
+        await selectCalendarView(page, 'Work week');
+        await expect(page.locator('.fc-col-header-cell')).toHaveCount(5);
+
+        await page.reload();
+        await expect(page.locator('.fc-col-header-cell')).toHaveCount(5);
+        await openSettingsPopover(page);
+        await expect(page.getByLabel('View')).toContainText('Work week');
     });
 });
 

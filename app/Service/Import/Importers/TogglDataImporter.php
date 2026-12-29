@@ -115,11 +115,24 @@ class TogglDataImporter extends DefaultImporter
                 ], $userId);
             }
 
+            // Projects with the same name and client are merged into the first one, active projects go first so that an
+            // archived duplicate can not archive an active project
+            usort($projects, fn (object $a, object $b): int => ($b->active ?? true) <=> ($a->active ?? true));
             foreach ($projects as $project) {
                 $projectExternalId = $this->guardExternalIdentifier($project->id);
                 $clientId = null;
                 if ($project->client_id !== null) {
                     $clientId = $this->clientImportHelper->getKeyByExternalIdentifier((string) $project->client_id);
+                    $clientName = $project->client_name ?? null;
+                    if ($clientId === null && is_string($clientName) && Str::trim($clientName) !== '') {
+                        // Toggl omits archived clients from clients.json, but their projects still contain the name
+                        $clientId = $this->clientImportHelper->getKey([
+                            'name' => $clientName,
+                            'organization_id' => $this->organization->id,
+                        ], [
+                            'archived_at' => Carbon::now(),
+                        ], (string) $project->client_id);
+                    }
                     if ($clientId === null) {
                         throw new ImportException('Client with ID '.$project->client_id.' referenced by project "'.$project->name.'" does not exist');
                     }
@@ -138,6 +151,7 @@ class TogglDataImporter extends DefaultImporter
                     'is_billable' => $project->billable,
                     'is_public' => ! $project->is_private,
                     'billable_rate' => $project->rate !== null ? (int) ($project->rate * 100) : null,
+                    'archived_at' => ($project->active ?? true) === false ? Carbon::now() : null,
                 ], (string) $project->id);
 
                 if (! file_exists($temporaryDirectory->path('projects_users/'.$projectExternalId.'.json'))) {

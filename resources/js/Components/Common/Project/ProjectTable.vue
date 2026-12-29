@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getProjectBillableRates } from '@/utils/projectBillableRate';
 import SecondaryButton from '@/packages/ui/src/Buttons/SecondaryButton.vue';
 import { FolderPlusIcon } from '@heroicons/vue/24/solid';
 import { PlusIcon } from '@heroicons/vue/16/solid';
@@ -87,7 +88,7 @@ const columns = computed<SortableColumnDef<Project, SortColumn>[]>(() => [
     {
         id: 'billable_rate',
         sortDescFirst: true,
-        accessorFn: (row: Project) => row.billable_rate,
+        accessorFn: (row: Project) => getProjectBillableRates(row).current,
     },
     {
         id: 'status',

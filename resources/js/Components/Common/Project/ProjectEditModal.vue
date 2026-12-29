@@ -16,6 +16,7 @@ import { ChevronDown } from '@lucide/vue';
 import { UserCircleIcon } from '@heroicons/vue/20/solid';
 import EstimatedTimeSection from '@/packages/ui/src/EstimatedTimeSection.vue';
 import { Field, FieldGroup, FieldLabel } from '@/packages/ui/src/field';
+import ProjectPlannedBillableRates from '@/Components/Common/Project/ProjectPlannedBillableRates.vue';
 import ProjectBillableRateModal from '@/packages/ui/src/Project/ProjectBillableRateModal.vue';
 import { getOrganizationCurrencyString } from '@/utils/money';
 import ProjectEditBillableSection from '@/packages/ui/src/Project/ProjectEditBillableSection.vue';
@@ -71,8 +72,11 @@ const currentClientName = computed(() => {
     return 'No Client';
 });
 
-async function submitBillableRate() {
-    await updateProject(props.originalProject.id, project.value);
+async function submitBillableRate(from: string | null = null) {
+    await updateProject(props.originalProject.id, {
+        ...project.value,
+        billable_rate_from: from,
+    });
     show.value = false;
     showBillableRateModal.value = false;
 }
@@ -124,6 +128,10 @@ async function submitBillableRate() {
                     :currency="getOrganizationCurrencyString()"
                     :organization-billable-rate="organization?.billable_rate ?? null"
                     @submit="submit"></ProjectEditBillableSection>
+                <ProjectPlannedBillableRates
+                    v-if="originalProject.is_billable"
+                    :project="originalProject"
+                    :organization="organization"></ProjectPlannedBillableRates>
                 <EstimatedTimeSection
                     v-if="isAllowedToPerformPremiumAction()"
                     v-model="project.estimated_time"
@@ -148,7 +156,8 @@ async function submitBillableRate() {
         :currency="getOrganizationCurrencyString()"
         :new-billable-rate="project.billable_rate"
         :project-name="project.name"
-        @submit="submitBillableRate"></ProjectBillableRateModal>
+        @submit="submitBillableRate()"
+        @submit-from="submitBillableRate"></ProjectBillableRateModal>
 </template>
 
 <style scoped></style>

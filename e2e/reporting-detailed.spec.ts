@@ -8,6 +8,9 @@ import {
     createTimeEntryViaApi,
     createTimeEntryWithTagViaApi,
     createBareTimeEntryViaApi,
+    createTimeEntryWithTimestampsViaApi,
+    updateOrganizationSettingViaApi,
+    updateUserProfileViaApi,
 } from './utils/api';
 
 // Each test registers a new user and creates test data via API
@@ -825,5 +828,71 @@ test.describe('Reporting Detailed Pagination', () => {
             timeout: 10000,
         });
         await expect(page.getByRole('button', { name: 'Next Page' })).toHaveCount(0);
+    });
+});
+
+// ──────────────────────────────────────────────────
+// Date Range Tests
+// ──────────────────────────────────────────────────
+
+test.describe('Typed date range', () => {
+    // The app asks to change the timezone when the one of the browser differs from the profile
+    test.use({ timezoneId: 'Europe/Amsterdam' });
+
+    test('test that typed start and end dates filter the report, including both days', async ({
+        page,
+        ctx,
+    }) => {
+        await updateUserProfileViaApi(ctx, { timezone: 'Europe/Amsterdam' });
+        await updateOrganizationSettingViaApi(ctx, { date_format: 'hyphen-separated-dd-mm-yyyy' });
+        // Amsterdam is one hour ahead of UTC in November
+        for (const [description, start, end] of [
+            ['Day before', '2025-11-04T22:15:00Z', '2025-11-04T22:45:00Z'],
+            ['Start of first day', '2025-11-04T23:15:00Z', '2025-11-04T23:45:00Z'],
+            ['End of last day', '2025-11-07T22:15:00Z', '2025-11-07T22:45:00Z'],
+            ['Day after', '2025-11-07T23:15:00Z', '2025-11-07T23:45:00Z'],
+        ] as const) {
+            await createTimeEntryWithTimestampsViaApi(ctx, { description, start, end });
+        }
+
+        await goToReportingDetailed(page);
+        const range = page.getByTestId('date_range_picker_display');
+        const startDate = page.getByLabel('Start date');
+        const endDate = page.getByLabel('End date');
+        await expect(range).toContainText('Last 14 Days');
+
+        // Invalid input is reported and not applied
+        await range.click();
+        await startDate.fill('31-11-2025');
+        await endDate.fill('07-11-2025');
+        await page.getByRole('button', { name: 'Apply' }).click();
+        await expect(page.getByText('Enter a valid date (DD-MM-YYYY)')).toBeVisible();
+        await startDate.fill('08-11-2025');
+        await endDate.press('Enter');
+        await expect(page.getByText('The end date is before the start date')).toBeVisible();
+        await expect(range).toContainText('Last 14 Days');
+
+        // Closing the picker discards what was typed
+        await page.keyboard.press('Escape');
+        await expect(startDate).not.toBeVisible();
+        await expect(range).toContainText('Last 14 Days');
+        await range.click();
+        await expect(startDate).not.toHaveValue('08-11-2025');
+
+        await startDate.fill('5-11-2025');
+        await endDate.fill('7-11-2025');
+        await Promise.all([
+            waitForDetailedReportingUpdate(page),
+            page.getByRole('button', { name: 'Apply' }).click(),
+        ]);
+        await expect(range).toContainText('05-11-2025 – 07-11-2025');
+        await expect(page.getByText('Start of first day', { exact: true }).first()).toBeVisible();
+        await expect(page.getByText('End of last day', { exact: true }).first()).toBeVisible();
+        await expect(page.getByText('Day before', { exact: true })).toHaveCount(0);
+        await expect(page.getByText('Day after', { exact: true })).toHaveCount(0);
+
+        await range.click();
+        await expect(startDate).toHaveValue('05-11-2025');
+        await expect(endDate).toHaveValue('07-11-2025');
     });
 });

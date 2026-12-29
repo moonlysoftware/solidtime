@@ -253,6 +253,7 @@ test('test that calendar navigation buttons work', async ({ page }) => {
     await goToCalendar(page);
     await expect(page.locator('.fc')).toBeVisible();
     await expect(page.getByTestId('calendar-title')).toContainText('This Week');
+    await expect(page.getByTestId('calendar-title')).toContainText(/W\d{1,2}/);
 
     // Navigate between named periods.
     await page.getByRole('button', { name: 'Previous' }).click();
@@ -260,11 +261,50 @@ test('test that calendar navigation buttons work', async ({ page }) => {
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByTestId('calendar-title')).toContainText('This Week');
 
-    // Navigate forward first, then use the range button to return to today.
+    // Navigate forward first, then use the period picker to return to today.
     await page.getByRole('button', { name: 'Next' }).click();
     await expect(page.getByTestId('calendar-title')).toContainText('Next Week');
-    await page.getByRole('button', { name: 'today' }).click();
+    await page.getByTestId('calendar-title').click();
+    await page.getByRole('button', { name: 'Today', exact: true }).click();
     await expect(page.getByTestId('calendar-title')).toContainText('This Week');
+});
+
+test('test that the period picker navigates to the selected day or week', async ({ page }) => {
+    await goToCalendar(page);
+    const title = page.getByTestId('calendar-title');
+    const picker = page.getByTestId('calendar_period_picker');
+    const dayHeaders = page.locator('.fc-col-header-cell');
+    const initialHeaders = await dayHeaders.allTextContents();
+    const initialTitle = await title.innerText();
+
+    // Closing the picker without a selection keeps the period, also after browsing months
+    await title.click();
+    await picker.getByRole('button', { name: 'Next page' }).click();
+    await page.keyboard.press('Escape');
+    await expect(picker).not.toBeVisible();
+    await expect(title).toHaveText(initialTitle, { useInnerText: true });
+    expect(await dayHeaders.allTextContents()).toEqual(initialHeaders);
+
+    // Select the 15th, two months ahead. That is never in the current, previous or next week.
+    await title.click();
+    await picker.getByRole('button', { name: 'Next page' }).click();
+    await picker.getByRole('button', { name: 'Next page' }).click();
+    const day = picker.locator('[data-value$="-15"]');
+    const week = picker.getByRole('row').filter({ has: page.locator('[data-value$="-15"]') });
+    const weekNumber = (await week.getByRole('button', { name: /^Week/ }).innerText()).trim();
+    await day.click();
+    await expect(picker).not.toBeVisible();
+    await expect(title).toContainText(`W${weekNumber}`);
+    await expect(title).not.toContainText('Week');
+    await expect(dayHeaders.getByText(/^\s*\w{3} 15\s*$/)).toHaveCount(1);
+
+    // Reopening shows the period of the calendar. Go to the week after it by its number.
+    await title.click();
+    await expect(picker.locator('[data-shown]')).toHaveCount(7);
+    const nextWeek = picker.getByRole('row').filter({ has: page.locator('[data-value$="-22"]') });
+    await nextWeek.getByRole('button', { name: /^Week/ }).click();
+    await expect(picker).not.toBeVisible();
+    await expect(dayHeaders.getByText(/^\s*\w{3} 22\s*$/)).toHaveCount(1);
 });
 
 test('test that editing time entry description via calendar modal works', async ({ page, ctx }) => {

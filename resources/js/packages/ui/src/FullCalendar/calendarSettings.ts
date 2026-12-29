@@ -1,6 +1,10 @@
 export type EventTimeDisplay = 'duration' | 'range';
 
+export type CalendarView = 'timeGridWeek' | 'timeGridWorkWeek' | 'timeGridDay';
+
 export interface CalendarSettings {
+    // The view the calendar opens with
+    view?: CalendarView;
     snapMinutes: number;
     startHour: number;
     endHour: number;

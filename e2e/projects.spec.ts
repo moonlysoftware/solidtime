@@ -194,6 +194,86 @@ test('test that updating billable rate works with existing time entries', async 
     ).toBeVisible();
 });
 
+test('test that a new billable rate can start on a day without changing older time entries', async ({
+    page,
+    ctx,
+}) => {
+    const newProjectName = 'Rate Project ' + Math.floor(1 + Math.random() * 10000);
+    await createProjectViaApi(ctx, {
+        name: newProjectName,
+        is_billable: true,
+        billable_rate: 10000,
+    });
+
+    await goToProjectsOverview(page);
+    await expect(page.getByText(newProjectName)).toBeVisible({ timeout: 10000 });
+    await page.getByRole('row').first().getByRole('button').click();
+    await page.getByRole('menuitem').getByText('Edit').first().click();
+    await page.getByPlaceholder('Billable Rate').fill('120');
+    await page.getByRole('button', { name: 'Update Project' }).click();
+
+    const [request] = await Promise.all([
+        page.waitForRequest(
+            (request) => request.url().includes('/projects/') && request.method() === 'PUT'
+        ),
+        page.waitForResponse(
+            (response) =>
+                response.url().includes('/projects/') &&
+                response.request().method() === 'PUT' &&
+                response.status() === 200
+        ),
+        page.getByRole('button', { name: 'Apply from this day' }).click(),
+    ]);
+    expect(request.postDataJSON().billable_rate).toBe(12000);
+    expect(request.postDataJSON().billable_rate_from).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    await expect(page.getByRole('button', { name: 'Apply from this day' })).not.toBeVisible();
+    await expect(
+        page.getByRole('row').first().getByText(formatCentsWithOrganizationDefaults(12000))
+    ).toBeVisible();
+});
+
+test('test that a planned billable rate is shown next to the current rate', async ({
+    page,
+    ctx,
+}) => {
+    const name = 'Planned Rate Project ' + Math.floor(1 + Math.random() * 10000);
+    const project = await createProjectViaApi(ctx, {
+        name,
+        is_billable: true,
+        billable_rate: 10000,
+    });
+    const response = await ctx.request.put(
+        `${PLAYWRIGHT_BASE_URL}/api/v1/organizations/${ctx.orgId}/projects/${project.id}`,
+        {
+            data: {
+                name,
+                color: project.color,
+                client_id: null,
+                is_billable: true,
+                billable_rate: 12000,
+                billable_rate_from: '2099-02-01',
+            },
+        }
+    );
+    expect(response.status()).toBe(200);
+    const currentRate = formatCentsWithOrganizationDefaults(10000);
+    const plannedRate = formatCentsWithOrganizationDefaults(12000);
+
+    await goToProjectsOverview(page);
+    const row = page.getByRole('row').filter({ hasText: name });
+    await expect(row.getByText(currentRate)).toBeVisible();
+    await expect(row.getByTestId('planned_billable_rate')).toContainText(plannedRate + ' from');
+    await expect(row.getByTestId('planned_billable_rate')).toContainText('2099');
+
+    await page.goto(PLAYWRIGHT_BASE_URL + '/projects/' + project.id);
+    await expect(page.getByText(currentRate)).toBeVisible();
+    await expect(page.getByTestId('planned_billable_rate')).toContainText(plannedRate + ' from');
+    await page.getByRole('button', { name: 'Edit Project' }).click();
+    await expect(page.getByRole('dialog').getByTestId('planned_billable_rate')).toContainText(
+        plannedRate + ' from'
+    );
+});
+
 test('test that creating a project with default billable rate works', async ({ page }) => {
     const newProjectName = 'Default Rate Project ' + Math.floor(1 + Math.random() * 10000);
     await goToProjectsOverview(page);

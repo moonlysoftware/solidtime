@@ -425,6 +425,14 @@ const ProjectResource = z
         client_id: z.union([z.string(), z.null()]),
         is_archived: z.boolean(),
         billable_rate: z.union([z.number(), z.null()]),
+        old_billable_rates: z.array(
+            z
+                .object({
+                    billable_rate: z.union([z.number(), z.null()]),
+                    valid_until: z.string(),
+                })
+                .passthrough()
+        ),
         is_billable: z.boolean(),
         estimated_time: z.union([z.number(), z.null()]),
         spent_time: z.number().int(),
@@ -451,6 +459,7 @@ const ProjectUpdateRequest = z
         is_public: z.boolean().optional(),
         client_id: z.union([z.string(), z.null()]).optional(),
         billable_rate: z.union([z.number(), z.null()]).optional(),
+        billable_rate_from: z.union([z.string(), z.null()]).optional(),
         estimated_time: z.union([z.number(), z.null()]).optional(),
     })
     .passthrough();

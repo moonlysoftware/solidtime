@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Web\DashboardController;
+use App\Http\Controllers\Web\GoogleCalendarController;
 use App\Http\Controllers\Web\HomeController;
 use App\Http\Controllers\Web\OrganizationController;
 use App\Http\Controllers\Web\OrganizationInvitationController;
@@ -109,6 +110,15 @@ Route::middleware([
     Route::get('/user/profile', [UserProfileController::class, 'show'])->name('profile.show');
     Route::delete('/user/other-browser-sessions', [OtherBrowserSessionsController::class, 'destroy'])
         ->name('other-browser-sessions.destroy');
+
+    Route::name('google-calendar.')->prefix('/google-calendar')->group(function (): void {
+        Route::get('/connect', [GoogleCalendarController::class, 'connect'])->name('connect');
+        Route::get('/callback', [GoogleCalendarController::class, 'callback'])->name('callback');
+        Route::get('/connection', [GoogleCalendarController::class, 'show'])->name('connection.show');
+        Route::delete('/connection', [GoogleCalendarController::class, 'destroy'])->name('connection.destroy');
+        Route::get('/events', [GoogleCalendarController::class, 'events'])->middleware('throttle:60,1')->name('events');
+        Route::post('/handled-events', [GoogleCalendarController::class, 'handleEvent'])->name('handled-events.store');
+    });
 });
 
 Route::get('/team-invitations/{invitation}', [OrganizationInvitationController::class, 'accept'])

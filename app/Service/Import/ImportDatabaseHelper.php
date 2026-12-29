@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Service\Import;
 
+use App\Models\Project;
 use App\Service\Import\Importers\ImportException;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
@@ -183,6 +184,10 @@ class ImportDatabaseHelper
         /** @var TModel|null $model */
         $model = $this->getModelInstance()->find($id);
         if ($model !== null) {
+            if ($model instanceof Project) {
+                // Needed to import time entries with the billable rate that was valid at that time
+                $model->load('billableRateHistories');
+            }
             $this->mapKeyToModel[$id] = $model;
         }
 

@@ -11,6 +11,7 @@ use App\Models\Project;
 use App\Rules\ColorRule;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Korridor\LaravelModelValidationRules\Rules\ExistsEloquent;
 use Korridor\LaravelModelValidationRules\Rules\UniqueEloquent;
@@ -74,6 +75,12 @@ class ProjectUpdateRequest extends BaseFormRequest
             ],
                 $this->moneyRules()
             ),
+            // First day (in the timezone of the user) on which a changed billable rate applies, older time entries keep their rate. All time entries are updated if the field is omitted or null (Example: "2026-01-01")
+            'billable_rate_from' => [
+                'nullable',
+                'string',
+                'date_format:Y-m-d',
+            ],
             // Estimated time in seconds
             'estimated_time' => [
                 'nullable',
@@ -96,6 +103,13 @@ class ProjectUpdateRequest extends BaseFormRequest
         $input = $this->input('billable_rate');
 
         return $input !== null && $input !== 0 ? (int) $this->input('billable_rate') : null;
+    }
+
+    public function getBillableRateFrom(string $timezone): ?Carbon
+    {
+        $input = $this->input('billable_rate_from');
+
+        return is_string($input) ? Carbon::parse($input, $timezone)->startOfDay()->utc() : null;
     }
 
     public function getEstimatedTime(): ?int

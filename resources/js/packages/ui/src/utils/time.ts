@@ -26,7 +26,7 @@ export type DateFormat =
 // Day of week index type for calendar components (0 = Sunday, 6 = Saturday)
 export type WeekStartDay = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
-const dateFormatMap: Record<DateFormat, string> = {
+export const dateFormatMap: Record<DateFormat, string> = {
     'point-separated-d-m-yyyy': 'D.M.YYYY',
     'slash-separated-mm-dd-yyyy': 'MM/DD/YYYY',
     'slash-separated-dd-mm-yyyy': 'DD/MM/YYYY',
@@ -81,6 +81,8 @@ dayjs.extend(weekOfYear);
 export function getDayJsInstance() {
     dayjs.updateLocale('en', {
         weekStart: firstDayIndex.value,
+        // ISO 8601 week numbers: week 1 is the week that contains January 4
+        yearStart: 4,
     });
     return dayjs;
 }

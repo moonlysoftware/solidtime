@@ -15,6 +15,7 @@ use App\Models\Project;
 use App\Models\ProjectMember;
 use App\Models\TimeEntry;
 use App\Service\BillableRateService;
+use App\Service\ProjectBillableRateHistoryService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -58,6 +59,7 @@ class ProjectController extends Controller
         }
 
         $projects = $projectsQuery
+            ->with('billableRateHistories')
             ->orderBy('created_at', 'desc')
             ->orderBy('id')
             ->paginate(config('app.pagination_per_page_default'));
@@ -151,7 +153,11 @@ class ProjectController extends Controller
         $project->save();
 
         if ($oldBillableRate !== $project->billable_rate) {
-            $billableRateService->updateTimeEntriesBillableRateForProject($project);
+            $billableRateFrom = $request->getBillableRateFrom($this->user()->timezone);
+            DB::transaction(function () use ($project, $oldBillableRate, $billableRateFrom, $billableRateService): void {
+                app(ProjectBillableRateHistoryService::class)->rateChanged($project, $oldBillableRate, $billableRateFrom);
+                $billableRateService->updateTimeEntriesBillableRateForProject($project, $billableRateFrom);
+            });
         }
         if ($clientIdChanged) {
             TimeEntry::query()

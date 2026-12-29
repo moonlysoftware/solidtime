@@ -38,6 +38,7 @@ use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
  * @property-read Client|null $client
  * @property-read Collection<int, Task> $tasks
  * @property-read Collection<int, ProjectMember> $members
+ * @property-read Collection<int, ProjectBillableRateHistory> $billableRateHistories
  *
  * @method Builder<Project> visibleByEmployee(User $user)
  * @method static ProjectFactory factory()
@@ -174,6 +175,26 @@ class Project extends Model implements AuditableContract
     public function timeEntries(): HasMany
     {
         return $this->hasMany(TimeEntry::class, 'project_id');
+    }
+
+    /**
+     * @return HasMany<ProjectBillableRateHistory, $this>
+     */
+    public function billableRateHistories(): HasMany
+    {
+        return $this->hasMany(ProjectBillableRateHistory::class, 'project_id');
+    }
+
+    /**
+     * The billable rate of the project for time entries that start at the given time
+     */
+    public function getBillableRateAt(Carbon $start): ?int
+    {
+        $history = $this->loadMissing('billableRateHistories')->billableRateHistories
+            ->sortBy('valid_until')
+            ->first(fn (ProjectBillableRateHistory $history): bool => $start->lt($history->valid_until));
+
+        return $history === null ? $this->billable_rate : $history->billable_rate;
     }
 
     /**

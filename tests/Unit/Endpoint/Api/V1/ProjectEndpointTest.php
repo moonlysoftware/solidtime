@@ -13,6 +13,8 @@ use App\Models\ProjectMember;
 use App\Models\Task;
 use App\Models\TimeEntry;
 use App\Service\BillableRateService;
+use App\Service\ProjectBillableRateHistoryService;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\Fluent\AssertableJson;
@@ -1424,6 +1426,112 @@ class ProjectEndpointTest extends ApiEndpointTestAbstract
             'color' => $projectFake->color,
             'billable_rate' => 10003,
         ]);
+    }
+
+    public function test_update_endpoint_can_change_the_billable_rate_from_a_date(): void
+    {
+        // Arrange
+        $data = $this->createUserWithPermission([
+            'projects:update',
+        ]);
+        $data->user->timezone = 'Europe/Amsterdam';
+        $data->user->save();
+        $project = Project::factory()->forOrganization($data->organization)->create(['billable_rate' => 10000]);
+        $factory = TimeEntry::factory()->forMember($data->member)->forProject($project)->billableRate(10000);
+        // Midnight in Amsterdam is 22:00 UTC on the day before
+        $old = $factory->startWithDuration(Carbon::parse('2026-06-30 21:59:59', 'UTC'), 60)->create();
+        $new = $factory->startWithDuration(Carbon::parse('2026-06-30 22:00:00', 'UTC'), 60)->create();
+        Passport::actingAs($data->user);
+
+        // Act
+        $response = $this->putJson(route('api.v1.projects.update', [$data->organization->getKey(), $project->getKey()]), [
+            'name' => $project->name,
+            'color' => $project->color,
+            'client_id' => null,
+            'is_billable' => true,
+            'billable_rate' => 12000,
+            'billable_rate_from' => '2026-07-01',
+        ]);
+
+        // Assert
+        $response->assertStatus(200);
+        $response->assertJsonPath('data.billable_rate', 12000);
+        $this->assertSame(10000, $old->refresh()->billable_rate);
+        $this->assertSame(12000, $new->refresh()->billable_rate);
+        // The old rate is kept when the time entry is edited later
+        $this->assertSame(10000, $old->getBillableRateComputed());
+    }
+
+    public function test_index_and_show_endpoint_return_old_billable_rates_in_order(): void
+    {
+        // Arrange
+        $data = $this->createUserWithPermission([
+            'projects:view',
+            'projects:view:all',
+        ]);
+        $project = Project::factory()->forOrganization($data->organization)->create(['billable_rate' => 13000]);
+        $service = app(ProjectBillableRateHistoryService::class);
+        $service->setRateBefore($project, null, Carbon::parse('2027-02-01 00:00:00', 'UTC'));
+        $service->setRateBefore($project, 10000, Carbon::parse('2026-01-01 00:00:00', 'UTC'));
+        Passport::actingAs($data->user);
+        $expected = [
+            ['billable_rate' => 10000, 'valid_until' => '2026-01-01T00:00:00Z'],
+            ['billable_rate' => null, 'valid_until' => '2027-02-01T00:00:00Z'],
+        ];
+
+        // Act
+        $indexResponse = $this->getJson(route('api.v1.projects.index', [$data->organization->getKey()]));
+        $showResponse = $this->getJson(route('api.v1.projects.show', [$data->organization->getKey(), $project->getKey()]));
+
+        // Assert
+        $indexResponse->assertStatus(200);
+        $showResponse->assertStatus(200);
+        $this->assertSame($expected, $indexResponse->json('data.0.old_billable_rates'));
+        $this->assertSame($expected, $showResponse->json('data.old_billable_rates'));
+    }
+
+    public function test_index_endpoint_hides_old_billable_rates_if_employee_is_not_allowed_to_see_billable_rates(): void
+    {
+        // Arrange
+        $data = $this->createUserWithRole(Role::Employee);
+        $data->organization->employees_can_see_billable_rates = false;
+        $data->organization->save();
+        $project = Project::factory()->forOrganization($data->organization)->isPublic()->billable(12000)->create();
+        app(ProjectBillableRateHistoryService::class)->setRateBefore($project, 10000, Carbon::parse('2027-02-01 00:00:00', 'UTC'));
+        Passport::actingAs($data->user);
+
+        // Act
+        $response = $this->getJson(route('api.v1.projects.index', [$data->organization->getKey()]));
+
+        // Assert
+        $response->assertStatus(200);
+        $response->assertJsonPath('data.0.billable_rate', null);
+        $response->assertJsonPath('data.0.old_billable_rates', []);
+    }
+
+    public function test_update_endpoint_fails_if_billable_rate_from_is_not_a_date(): void
+    {
+        // Arrange
+        $data = $this->createUserWithPermission([
+            'projects:update',
+        ]);
+        $project = Project::factory()->forOrganization($data->organization)->create(['billable_rate' => 10000]);
+        Passport::actingAs($data->user);
+
+        // Act
+        $response = $this->putJson(route('api.v1.projects.update', [$data->organization->getKey(), $project->getKey()]), [
+            'name' => $project->name,
+            'color' => $project->color,
+            'client_id' => null,
+            'is_billable' => true,
+            'billable_rate' => 12000,
+            'billable_rate_from' => '01-07-2026',
+        ]);
+
+        // Assert
+        $response->assertStatus(422);
+        $response->assertJsonValidationErrors(['billable_rate_from']);
+        $this->assertSame(10000, $project->refresh()->billable_rate);
     }
 
     public function test_update_endpoint_keeps_billable_rate_if_it_is_not_part_of_the_request(): void

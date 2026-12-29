@@ -11,8 +11,10 @@ use App\Models\ProjectMember;
 use App\Models\TimeEntry;
 use App\Models\User;
 use App\Service\BillableRateService;
+use App\Service\ProjectBillableRateHistoryService;
 use DB;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use PHPUnit\Framework\Attributes\CoversClass;
 use Tests\TestCaseWithDatabase;
 
@@ -1065,5 +1067,89 @@ class BillableRateServiceTest extends TestCaseWithDatabase
         // Assert
         $this->assertQueryCount(0);
         $this->assertSame(null, $billableRate);
+    }
+
+    /*
+     * Rate changes that start on a date, see ProjectBillableRateHistoryService
+     */
+
+    private function createProjectWithRateChange(object $user, ?int $currentRate = 12000, ?int $oldRate = 10000): Project
+    {
+        $project = Project::factory()->forOrganization($user->organization)->create(['billable_rate' => $currentRate]);
+        app(ProjectBillableRateHistoryService::class)->rateChanged($project, $oldRate, Carbon::parse('2026-06-01 00:00:00', 'UTC'));
+
+        return $project;
+    }
+
+    private function createHourAt(object $user, Project $project, string $start): TimeEntry
+    {
+        return TimeEntry::factory()->forMember($user->member)->forProject($project)->billableRate(1)
+            ->startWithDuration(Carbon::parse($start, 'UTC'), 3600)->create();
+    }
+
+    public function test_update_time_entries_billable_rate_for_project_keeps_old_rates_before_a_rate_change(): void
+    {
+        // Arrange
+        $user = $this->createUserWithPermission();
+        $project = $this->createProjectWithRateChange($user);
+        app(ProjectBillableRateHistoryService::class)->setRateBefore($project, 8000, Carbon::parse('2026-01-01 00:00:00', 'UTC'));
+        $oldest = $this->createHourAt($user, $project, '2025-12-31 23:59:59');
+        $old = $this->createHourAt($user, $project, '2026-05-31 23:59:59');
+        $new = $this->createHourAt($user, $project, '2026-06-01 00:00:00');
+
+        // Act
+        $this->billableRateService->updateTimeEntriesBillableRateForProject($project);
+
+        // Assert
+        $this->assertSame(8000, $oldest->refresh()->billable_rate);
+        $this->assertSame(10000, $old->refresh()->billable_rate);
+        $this->assertSame(12000, $new->refresh()->billable_rate);
+        $project->load('billableRateHistories');
+        foreach ([$oldest, $old, $new] as $timeEntry) {
+            $this->assertSame($timeEntry->billable_rate, $this->billableRateService->getBillableRateForTimeEntry($timeEntry));
+            $this->assertSame($timeEntry->billable_rate, $this->billableRateService->getBillableRateForTimeEntryWithGivenRelations(
+                $timeEntry, null, $project, $user->member, $user->organization
+            ));
+        }
+    }
+
+    public function test_update_time_entries_billable_rate_for_project_with_date_only_updates_time_entries_from_that_date(): void
+    {
+        // Arrange
+        $user = $this->createUserWithPermission();
+        $project = $this->createProjectWithRateChange($user);
+        $old = $this->createHourAt($user, $project, '2026-05-31 23:59:59');
+        $new = $this->createHourAt($user, $project, '2026-06-01 00:00:00');
+
+        // Act
+        $this->billableRateService->updateTimeEntriesBillableRateForProject($project, Carbon::parse('2026-06-01 00:00:00', 'UTC'));
+
+        // Assert
+        $this->assertSame(1, $old->refresh()->billable_rate);
+        $this->assertSame(12000, $new->refresh()->billable_rate);
+    }
+
+    public function test_member_and_organization_rates_do_not_overwrite_old_project_rates(): void
+    {
+        // Arrange
+        $user = $this->createUserWithPermission();
+        $user->organization->update(['billable_rate' => 5000]);
+        $project = $this->createProjectWithRateChange($user, null, 10000);
+        $old = $this->createHourAt($user, $project, '2026-05-31 23:59:59');
+        $new = $this->createHourAt($user, $project, '2026-06-01 00:00:00');
+
+        // Act
+        $this->billableRateService->updateTimeEntriesBillableRateForOrganization($user->organization->refresh());
+
+        // Assert
+        $this->assertSame(1, $old->refresh()->billable_rate);
+        $this->assertSame(5000, $new->refresh()->billable_rate);
+        $user->member->billable_rate = 6000;
+        $user->member->save();
+        $this->billableRateService->updateTimeEntriesBillableRateForMember($user->member);
+        $this->assertSame(1, $old->refresh()->billable_rate);
+        $this->assertSame(6000, $new->refresh()->billable_rate);
+        $this->assertSame(10000, $this->billableRateService->getBillableRateForTimeEntry($old));
+        $this->assertSame(6000, $this->billableRateService->getBillableRateForTimeEntry($new));
     }
 }

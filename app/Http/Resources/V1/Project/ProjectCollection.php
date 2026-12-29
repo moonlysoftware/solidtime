@@ -26,7 +26,7 @@ class ProjectCollection extends ResourceCollection
     /**
      * Transform the resource collection into an array.
      *
-     * @return array<array<string, string|bool|int|null>>
+     * @return array<array<string, string|bool|int|null|array<int, array{billable_rate: int|null, valid_until: string}>>>
      */
     public function toArray(Request $request): array
     {

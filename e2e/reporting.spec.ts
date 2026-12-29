@@ -11,6 +11,7 @@ import {
     createTimeEntryWithBillableStatusViaApi,
     createBareTimeEntryViaApi,
     createTimeEntryOnDateViaApi,
+    createTimeEntryWithTimestampsViaApi,
     createPublicProjectViaApi,
     updateOrganizationSettingViaApi,
 } from './utils/api';
@@ -35,6 +36,57 @@ test('date range picker labels and navigates reporting periods', async ({ page }
     // does not necessarily trigger another aggregate request.
     await next.click();
     await expect(range).toContainText('Last 14 Days');
+});
+
+test('selecting one day in the date range picker reports that day', async ({ page, ctx }) => {
+    await updateOrganizationSettingViaApi(ctx, { date_format: 'hyphen-separated-yyyy-mm-dd' });
+    await goToReporting(page);
+    const range = page.getByTestId('date_range_picker_display');
+    const startDate = page.getByLabel('Start date');
+    const day = page.locator('[data-reka-calendar-cell-trigger][data-value$="-10"]').first();
+    await expect(range).toContainText('Last 14 Days');
+
+    const requestedEnds: string[] = [];
+    page.on('request', (request) => {
+        const url = new URL(request.url());
+        const end = url.searchParams.get('end');
+        if (url.pathname.endsWith('/time-entries/aggregate') && end) requestedEnds.push(end);
+    });
+
+    // A preset replaces a range that is only half selected
+    await range.click();
+    await page.getByRole('button', { name: 'Previous page' }).click();
+    await day.click();
+    await page.getByRole('button', { name: 'Last 14 Days' }).last().click();
+    await expect(startDate).not.toBeVisible();
+    await expect(range).toContainText('Last 14 Days');
+
+    // Escape cancels the selection
+    await range.click();
+    await page.getByRole('button', { name: 'Previous page' }).click();
+    await day.click();
+    await page.keyboard.press('Escape');
+    await expect(startDate).not.toBeVisible();
+    await expect(range).toContainText('Last 14 Days');
+
+    // Closing the picker after one day selects only that day
+    await range.click();
+    await page.getByRole('button', { name: 'Previous page' }).click();
+    const selected = (await day.getAttribute('data-value'))!;
+    await day.click();
+    await expect(startDate).toHaveValue(selected);
+    await expect(range).toContainText('Last 14 Days');
+    await Promise.all([
+        waitForReportingUpdate(page),
+        page.getByRole('heading', { name: 'Reporting' }).click(),
+    ]);
+    await expect(range).toHaveText(selected);
+    await range.click();
+    await expect(startDate).toHaveValue(selected);
+    await expect(page.getByLabel('End date')).toHaveValue(selected);
+
+    expect(requestedEnds).toContain(`${selected}T23:59:59Z`);
+    expect(requestedEnds).not.toContain('Invalid Date');
 });
 
 // ──────────────────────────────────────────────────
@@ -1035,11 +1087,144 @@ test('test that export dropdown shows all export options', async ({ page, ctx })
     await expect(page.getByRole('menuitem', { name: 'Export as ODS' })).toBeVisible();
 });
 
+// ──────────────────────────────────────────────────
+// Chart Tests
+// ──────────────────────────────────────────────────
+
+test('test that the chart splits billable and non-billable time and follows the filters', async ({
+    page,
+    ctx,
+}) => {
+    // Yesterday is the second last of the 14 bars
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    for (const [start, end, billable] of [
+        ['08:00:00', '10:00:00', true],
+        ['10:00:00', '11:00:00', false],
+    ] as const) {
+        await createTimeEntryWithTimestampsViaApi(ctx, {
+            start: `${yesterday}T${start}Z`,
+            end: `${yesterday}T${end}Z`,
+            billable,
+        });
+    }
+
+    await goToReporting(page);
+    const chart = page.locator('.chart').filter({ has: page.locator('canvas') });
+    const hoverYesterday = async () => {
+        const box = (await chart.boundingBox())!;
+        await page.mouse.move(0, 0);
+        await page.mouse.move(box.x + (box.width * 12.5) / 14, box.y + box.height / 2);
+    };
+    await expect(async () => {
+        await hoverYesterday();
+        await expect(chart).toContainText('Billable2:00:00Non-Billable1:00:00Total3:00:00', {
+            timeout: 1000,
+        });
+    }).toPass({ timeout: 15000 });
+
+    const billableFilter = page.getByRole('combobox').filter({ hasText: 'Billable' }).first();
+    await billableFilter.click();
+    await Promise.all([
+        waitForReportingUpdate(page),
+        page.getByRole('option', { name: 'Non Billable', exact: true }).click(),
+    ]);
+    await expect(async () => {
+        await hoverYesterday();
+        await expect(chart).toContainText('Non-Billable1:00:00Total1:00:00', { timeout: 1000 });
+    }).toPass({ timeout: 15000 });
+});
+
+// ──────────────────────────────────────────────────
+// Task Link Tests
+// ──────────────────────────────────────────────────
+
+test('test that a task name in the overview opens its project', async ({ page, ctx }) => {
+    const suffix = Math.floor(Math.random() * 10000);
+    const project = await createProjectViaApi(ctx, { name: `Task Link Project ${suffix}` });
+    const taskName = `Task Link ${suffix}`;
+    const task = await createTaskViaApi(ctx, { name: taskName, project_id: project.id });
+    await createTimeEntryViaApi(ctx, { duration: '1h', projectId: project.id, taskId: task.id });
+    await createTimeEntryViaApi(ctx, { duration: '2h' });
+    // Group by task, and by project within the task
+    await page.addInitScript(() => {
+        localStorage.setItem('reporting-group', 'task');
+        localStorage.setItem('reporting-sub-group', 'project');
+    });
+
+    await goToReporting(page);
+    const report = page.getByTestId('reporting_view');
+    await expect(report.getByText('No Task', { exact: true }).last()).toBeVisible();
+    await expect(report.getByRole('link', { name: 'No Task' })).toHaveCount(0);
+
+    await report.getByRole('link', { name: taskName, exact: true }).click();
+    await page.waitForURL(`**/projects/${project.id}`);
+    await expect(page.getByText(project.name).first()).toBeVisible();
+});
+
+test('test that a task within a project group opens its project', async ({ page, ctx }) => {
+    const suffix = Math.floor(Math.random() * 10000);
+    const project = await createProjectViaApi(ctx, { name: `Sub Task Project ${suffix}` });
+    const taskName = `Sub Task Link ${suffix}`;
+    const task = await createTaskViaApi(ctx, { name: taskName, project_id: project.id });
+    await createTimeEntryViaApi(ctx, { duration: '1h', projectId: project.id, taskId: task.id });
+
+    await goToReporting(page);
+    const report = page.getByTestId('reporting_view');
+    await expect(report.getByText(project.name, { exact: true }).last()).toBeVisible();
+    await report.getByRole('button', { name: '1', exact: true }).click();
+    await report.getByRole('link', { name: taskName, exact: true }).click();
+    await page.waitForURL(`**/projects/${project.id}`);
+});
+
 // =============================================
 // Employee Permission Tests
 // =============================================
 
 test.describe('Employee Reporting Restrictions', () => {
+    test('employee sees why a task of an inaccessible project has no link', async ({
+        ctx,
+        employee,
+    }) => {
+        const suffix = Math.floor(Math.random() * 10000);
+        const employeeCtx = { ...ctx, memberId: employee.memberId };
+        const privateProject = await createProjectViaApi(ctx, {
+            name: `Private Project ${suffix}`,
+            is_public: false,
+        });
+        const privateTask = await createTaskViaApi(ctx, {
+            name: `Private Task ${suffix}`,
+            project_id: privateProject.id,
+        });
+        const publicProject = await createPublicProjectViaApi(ctx, {
+            name: `Public Project ${suffix}`,
+        });
+        const publicTask = await createTaskViaApi(ctx, {
+            name: `Public Task ${suffix}`,
+            project_id: publicProject.id,
+        });
+        for (const task of [privateTask, publicTask]) {
+            await createTimeEntryViaApi(employeeCtx, {
+                duration: '1h',
+                projectId: task.project_id,
+                taskId: task.id,
+            });
+        }
+        await employee.page.addInitScript(() => {
+            localStorage.setItem('reporting-group', 'task');
+            localStorage.setItem('reporting-sub-group', 'project');
+        });
+
+        await employee.page.goto(PLAYWRIGHT_BASE_URL + '/reporting');
+        const report = employee.page.getByTestId('reporting_view');
+        await expect(report.getByText('Unknown Task')).toBeVisible();
+        await expect(report.getByText('You do not have access to this project')).toHaveCount(1);
+        await expect(report.getByRole('link', { name: 'Unknown Task' })).toHaveCount(0);
+
+        await report.getByRole('link', { name: publicTask.name, exact: true }).click();
+        await employee.page.waitForURL(`**/projects/${publicProject.id}`);
+        await expect(employee.page.getByText(publicProject.name).first()).toBeVisible();
+    });
+
     test('employee can access overview reporting and sees own data', async ({ ctx, employee }) => {
         // Owner creates a time entry
         await createBareTimeEntryViaApi(ctx, 'Owner report entry', '2h');

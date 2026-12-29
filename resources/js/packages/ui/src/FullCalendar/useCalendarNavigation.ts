@@ -3,22 +3,35 @@ import type { Dayjs } from 'dayjs';
 import { getLocalizedDayJs } from '../utils/time';
 import { getWeekStartDayNumber } from '../utils/settings';
 import { getDateRangeLabel, getMonthRangeLabel } from '../utils/dateRange';
+import type { CalendarView } from './calendarSettings';
+
+function isWeekend(day: Dayjs): boolean {
+    return day.day() === 0 || day.day() === 6;
+}
 
 export function useCalendarNavigation(callbacks: {
     onDatesChange: (payload: { start: Dayjs; end: Dayjs }) => void;
     scrollToCurrentTime: () => void;
     initialDate?: Dayjs | null;
-    initialView?: 'timeGridWeek' | 'timeGridDay';
+    initialView?: CalendarView;
 }) {
-    const activeView = ref<string>(callbacks.initialView ?? 'timeGridWeek');
+    // A link to a weekend day opens the full week, the work week would not show that day
+    const hidesInitialDate =
+        callbacks.initialView === 'timeGridWorkWeek' &&
+        !!callbacks.initialDate &&
+        isWeekend(callbacks.initialDate);
+    const activeView = ref<string>(
+        hidesInitialDate ? 'timeGridWeek' : (callbacks.initialView ?? 'timeGridWeek')
+    );
     const currentDate = ref(callbacks.initialDate ?? getLocalizedDayJs());
 
     function getFirstDay(): number {
         return getWeekStartDayNumber();
     }
 
-    const viewDays = computed<Dayjs[]>(() => {
-        const numDays = activeView.value === 'timeGridWeek' ? 7 : 1;
+    // The whole period of the view, including the weekend that the work week hides
+    const periodDays = computed<Dayjs[]>(() => {
+        const numDays = activeView.value === 'timeGridDay' ? 1 : 7;
 
         if (numDays === 1) {
             return [currentDate.value.startOf('day')];
@@ -36,6 +49,12 @@ export function useCalendarNavigation(callbacks: {
         return days;
     });
 
+    const viewDays = computed<Dayjs[]>(() =>
+        activeView.value === 'timeGridWorkWeek'
+            ? periodDays.value.filter((day) => !isWeekend(day))
+            : periodDays.value
+    );
+
     const rangeLabel = computed(() => {
         const days = viewDays.value;
         if (days.length === 0) return '';
@@ -49,8 +68,10 @@ export function useCalendarNavigation(callbacks: {
         return getMonthRangeLabel(days[0]!, days[days.length - 1]!);
     });
 
+    const weekNumber = computed(() => viewDays.value[0]!.week());
+
     function emitDatesChange() {
-        const days = viewDays.value;
+        const days = periodDays.value;
         if (days.length === 0) return;
 
         const start = days[0]!;
@@ -59,27 +80,28 @@ export function useCalendarNavigation(callbacks: {
     }
 
     function handlePrev() {
-        if (activeView.value === 'timeGridWeek') {
-            currentDate.value = currentDate.value.subtract(7, 'day');
-        } else {
-            currentDate.value = currentDate.value.subtract(1, 'day');
-        }
+        const numDays = periodDays.value.length;
+        currentDate.value = currentDate.value.subtract(numDays, 'day');
         emitDatesChange();
         callbacks.scrollToCurrentTime();
     }
 
     function handleNext() {
-        if (activeView.value === 'timeGridWeek') {
-            currentDate.value = currentDate.value.add(7, 'day');
-        } else {
-            currentDate.value = currentDate.value.add(1, 'day');
-        }
+        const numDays = periodDays.value.length;
+        currentDate.value = currentDate.value.add(numDays, 'day');
         emitDatesChange();
         callbacks.scrollToCurrentTime();
     }
 
     function handleToday() {
         currentDate.value = getLocalizedDayJs();
+        emitDatesChange();
+        callbacks.scrollToCurrentTime();
+    }
+
+    // Shows the day, or the week that contains it
+    function handleSelectDate(date: Dayjs) {
+        currentDate.value = date;
         emitDatesChange();
         callbacks.scrollToCurrentTime();
     }
@@ -96,10 +118,12 @@ export function useCalendarNavigation(callbacks: {
         viewDays,
         rangeLabel,
         monthLabel,
+        weekNumber,
         emitDatesChange,
         handlePrev,
         handleNext,
         handleToday,
+        handleSelectDate,
         handleChangeView,
     };
 }
