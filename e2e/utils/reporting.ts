@@ -15,6 +15,42 @@ export async function goToReportingDetailed(page: Page) {
 }
 
 // ──────────────────────────────────────────────────
+// Filter bar
+// ──────────────────────────────────────────────────
+
+const REPORTING_FILTERS = {
+    'Members': 'members',
+    'Teams': 'memberTeams',
+    'Projects': 'projects',
+    'Project managers': 'projectManagers',
+    'Tasks': 'tasks',
+    'Clients': 'clients',
+    'Tags': 'tags',
+    'Description': 'description',
+    'Billable': 'billable',
+    'Rounding': 'rounding',
+};
+type ReportingFilterName = keyof typeof REPORTING_FILTERS;
+
+export function reportingFilter(page: Page, name: ReportingFilterName) {
+    return page.locator(`[data-filter="${REPORTING_FILTERS[name]}"]`);
+}
+
+/**
+ * Opens a filter. The bar only shows the filters that are used, the others are added first.
+ */
+export async function openReportingFilter(page: Page, name: ReportingFilterName) {
+    const addFilter = page.getByRole('button', { name: 'Add filter' });
+    await expect(addFilter).toBeVisible();
+    if (await reportingFilter(page, name).isVisible()) {
+        await reportingFilter(page, name).click();
+    } else {
+        await addFilter.click();
+        await page.getByRole('menuitem', { name, exact: true }).click();
+    }
+}
+
+// ──────────────────────────────────────────────────
 // Entity creation
 // ──────────────────────────────────────────────────
 

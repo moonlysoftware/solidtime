@@ -1,7 +1,12 @@
 import { expect } from '@playwright/test';
 import { PLAYWRIGHT_BASE_URL } from '../playwright/config';
 import { test } from '../playwright/fixtures';
-import { goToReporting, waitForReportingUpdate } from './utils/reporting';
+import {
+    goToReporting,
+    openReportingFilter,
+    reportingFilter,
+    waitForReportingUpdate,
+} from './utils/reporting';
 import {
     createProjectViaApi,
     createClientViaApi,
@@ -131,7 +136,7 @@ test('test that project multiselect dropdown shows projects and filters reportin
     await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
 
     // Open project multiselect dropdown
-    await page.getByRole('button', { name: 'Projects' }).first().click();
+    await openReportingFilter(page, 'Projects');
 
     // Verify both projects appear as options
     await expect(page.getByRole('option').filter({ hasText: project1Name })).toBeVisible();
@@ -170,7 +175,7 @@ test('test that project multiselect search filters the option list', async ({ pa
     await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
 
     // Open project multiselect dropdown
-    await page.getByRole('button', { name: 'Projects' }).first().click();
+    await openReportingFilter(page, 'Projects');
 
     // Type in search
     await page.getByPlaceholder('Search for a Project...').fill('Alpha');
@@ -195,7 +200,7 @@ test('test that the project filter virtualizes a long list (renders only a windo
 
     await goToReporting(page);
     await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
-    await page.getByRole('button', { name: 'Projects' }).first().click();
+    await openReportingFilter(page, 'Projects');
 
     // Only a small window of options is mounted, far fewer than the 80+ projects that exist.
     await expect(page.getByRole('option').first()).toBeVisible();
@@ -234,7 +239,7 @@ test('test that selecting multiple projects shows correct badge count', async ({
     await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
 
     // Open project dropdown and select both
-    await page.getByRole('button', { name: 'Projects' }).first().click();
+    await openReportingFilter(page, 'Projects');
     await page.getByRole('option').filter({ hasText: project1Name }).click();
     await Promise.all([
         page.getByRole('option').filter({ hasText: project2Name }).click(),
@@ -266,7 +271,7 @@ test('test that deselecting a project removes the filter', async ({ page, ctx })
     await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
 
     // Select project
-    await page.getByRole('button', { name: 'Projects' }).first().click();
+    await openReportingFilter(page, 'Projects');
     await Promise.all([
         page.getByRole('option').filter({ hasText: project1Name }).click(),
         waitForReportingUpdate(page),
@@ -279,7 +284,7 @@ test('test that deselecting a project removes the filter', async ({ page, ctx })
     ).toBeVisible();
 
     // Deselect project (no network request expected — TanStack Query serves cached unfiltered data)
-    await page.getByRole('button', { name: 'Projects' }).first().click();
+    await openReportingFilter(page, 'Projects');
     await page.getByRole('option').filter({ hasText: project1Name }).click();
     await page.keyboard.press('Escape');
 
@@ -324,7 +329,7 @@ test('test that client multiselect dropdown filters reporting by client', async 
     await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
 
     // Open client multiselect dropdown
-    await page.getByRole('button', { name: 'Clients' }).first().click();
+    await openReportingFilter(page, 'Clients');
 
     // Verify both clients appear
     await expect(page.getByRole('option').filter({ hasText: client1Name })).toBeVisible();
@@ -357,7 +362,7 @@ test('test that client multiselect search filters the option list', async ({ pag
     await goToReporting(page);
     await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Clients' }).first().click();
+    await openReportingFilter(page, 'Clients');
 
     // Search for "Alpha"
     await page.getByPlaceholder('Search for a Client...').fill('Alpha');
@@ -387,7 +392,7 @@ test('test that deselecting a client removes the filter', async ({ page, ctx }) 
     await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
 
     // Select client
-    await page.getByRole('button', { name: 'Clients' }).first().click();
+    await openReportingFilter(page, 'Clients');
     await Promise.all([
         page.getByRole('option').filter({ hasText: client1Name }).click(),
         waitForReportingUpdate(page),
@@ -399,7 +404,7 @@ test('test that deselecting a client removes the filter', async ({ page, ctx }) 
     ).toBeVisible();
 
     // Deselect client (no network request expected — TanStack Query serves cached unfiltered data)
-    await page.getByRole('button', { name: 'Clients' }).first().click();
+    await openReportingFilter(page, 'Clients');
     await page.getByRole('option').filter({ hasText: client1Name }).click();
     await page.keyboard.press('Escape');
 
@@ -442,7 +447,7 @@ test('test that task filtering works in reporting', async ({ page, ctx }) => {
     await goToReporting(page);
 
     // Filter by task1
-    await page.getByRole('button', { name: 'Tasks' }).first().click();
+    await openReportingFilter(page, 'Tasks');
     await Promise.all([
         page.getByRole('option').filter({ hasText: task1Name }).click(),
         waitForReportingUpdate(page),
@@ -465,7 +470,7 @@ test('test that task multiselect search filters the option list', async ({ page,
     await goToReporting(page);
     await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Tasks' }).first().click();
+    await openReportingFilter(page, 'Tasks');
 
     await page.getByPlaceholder('Search for a Task...').fill('Alpha');
 
@@ -496,7 +501,7 @@ test('test that member multiselect dropdown shows current member and filters rep
     await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
 
     // Open member multiselect dropdown
-    await page.getByRole('button', { name: 'Members' }).first().click();
+    await openReportingFilter(page, 'Members');
 
     // Verify the current user (John Doe from fixture) appears as an option
     await expect(page.getByRole('option').filter({ hasText: 'John Doe' })).toBeVisible();
@@ -522,9 +527,9 @@ test('test that the member filter hides members without an account', async ({ pa
     await createPlaceholderMemberViaImportApi(ctx, formerName);
 
     await goToReporting(page);
-    const trigger = page.getByRole('button', { name: 'Members' }).first();
+    const trigger = reportingFilter(page, 'Members');
     const former = page.getByRole('option').filter({ hasText: formerName });
-    await trigger.click();
+    await openReportingFilter(page, 'Members');
     await expect(page.getByRole('option').filter({ hasText: 'John Doe' })).toBeVisible();
     await expect(former).toHaveCount(0);
 
@@ -545,7 +550,7 @@ test('test that member multiselect search filters the option list', async ({ pag
     await goToReporting(page);
     await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Members' }).first().click();
+    await openReportingFilter(page, 'Members');
 
     // Search for the registered user
     await page.getByPlaceholder('Search for a Member...').fill('John');
@@ -572,7 +577,7 @@ test('test that deselecting a member removes the filter', async ({ page, ctx }) 
     await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
 
     // Select member
-    await page.getByRole('button', { name: 'Members' }).first().click();
+    await openReportingFilter(page, 'Members');
     await Promise.all([
         page.getByRole('option').filter({ hasText: 'John Doe' }).click(),
         waitForReportingUpdate(page),
@@ -584,7 +589,7 @@ test('test that deselecting a member removes the filter', async ({ page, ctx }) 
     ).toBeVisible();
 
     // Deselect member (no network request expected — TanStack Query serves cached unfiltered data)
-    await page.getByRole('button', { name: 'Members' }).first().click();
+    await openReportingFilter(page, 'Members');
     await page.getByRole('option').filter({ hasText: 'John Doe' }).click();
     await page.keyboard.press('Escape');
 
@@ -608,9 +613,7 @@ test('test that tag filtering works in reporting', async ({ page, ctx }) => {
 
     // Go to reporting and filter by tag1
     await goToReporting(page);
-    await expect(page.getByRole('button', { name: 'Tags' })).toBeVisible();
-
-    await page.getByRole('button', { name: 'Tags' }).click();
+    await openReportingFilter(page, 'Tags');
     await Promise.all([page.getByText(tag1Name).click(), waitForReportingUpdate(page)]);
     await page.keyboard.press('Escape');
 
@@ -628,7 +631,7 @@ test('test that tag dropdown search filters the option list', async ({ page, ctx
     await goToReporting(page);
     await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Tags' }).click();
+    await openReportingFilter(page, 'Tags');
 
     await page.getByPlaceholder('Search for a Tag...').fill('Alpha');
 
@@ -649,7 +652,7 @@ test('test that selecting multiple tags shows correct badge count', async ({ pag
     await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
 
     // Select both tags
-    await page.getByRole('button', { name: 'Tags' }).click();
+    await openReportingFilter(page, 'Tags');
     await page.getByRole('option').filter({ hasText: tag1Name }).click();
     await Promise.all([
         page.getByRole('option').filter({ hasText: tag2Name }).click(),
@@ -670,7 +673,7 @@ test('test that deselecting a tag removes the filter', async ({ page, ctx }) => 
     await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
 
     // Select tag
-    await page.getByRole('button', { name: 'Tags' }).click();
+    await openReportingFilter(page, 'Tags');
     await Promise.all([
         page.getByRole('option').filter({ hasText: tag1Name }).click(),
         waitForReportingUpdate(page),
@@ -680,7 +683,7 @@ test('test that deselecting a tag removes the filter', async ({ page, ctx }) => 
     await expect(page.getByRole('button', { name: 'Tags' }).getByText('1')).toBeVisible();
 
     // Deselect tag (no network request expected — TanStack Query serves cached unfiltered data)
-    await page.getByRole('button', { name: 'Tags' }).click();
+    await openReportingFilter(page, 'Tags');
     await page.getByRole('option').filter({ hasText: tag1Name }).click();
     await page.keyboard.press('Escape');
 
@@ -702,7 +705,7 @@ test('test that creating a tag inline from the reporting filter works', async ({
     await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
 
     // Open tag dropdown and create a new tag
-    await page.getByRole('button', { name: 'Tags' }).click();
+    await openReportingFilter(page, 'Tags');
     await page.getByText('Create new tag').click();
     await page.getByPlaceholder('Tag Name').fill(newTag);
 
@@ -729,7 +732,7 @@ test('test that billable status filtering works in reporting', async ({ page, ct
     // Go to reporting and filter by billable
     await goToReporting(page);
 
-    await page.getByRole('combobox').filter({ hasText: 'Billable' }).click();
+    await openReportingFilter(page, 'Billable');
     await Promise.all([
         page.getByRole('option', { name: 'Billable', exact: true }).click(),
         waitForReportingUpdate(page),
@@ -745,7 +748,7 @@ test('test that billable filter can switch between all three states', async ({ p
     const billableSelect = page.getByRole('combobox').filter({ hasText: 'Billable' });
 
     // Switch to Billable
-    await billableSelect.click();
+    await openReportingFilter(page, 'Billable');
     await Promise.all([
         page.getByRole('option', { name: 'Billable', exact: true }).click(),
         waitForReportingUpdate(page),
@@ -784,11 +787,9 @@ test('test that rounding can be enabled', async ({ page, ctx }) => {
     await goToReporting(page);
     await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
 
-    // Verify rounding is off by default
-    await expect(page.getByRole('button', { name: /Rounding off/ })).toBeVisible();
-
-    // Open rounding controls and enable rounding
-    await page.getByRole('button', { name: /Rounding off/ }).click();
+    // Open rounding controls, verify rounding is off by default and enable it
+    await openReportingFilter(page, 'Rounding');
+    await expect(reportingFilter(page, 'Rounding')).toContainText('Rounding off');
 
     const reportUpdatePromise = waitForReportingUpdate(page);
     await page.getByRole('switch', { name: 'Enable Rounding' }).click();
@@ -1160,8 +1161,7 @@ test('test that the chart splits billable and non-billable time and follows the 
         });
     }).toPass({ timeout: 15000 });
 
-    const billableFilter = page.getByRole('combobox').filter({ hasText: 'Billable' }).first();
-    await billableFilter.click();
+    await openReportingFilter(page, 'Billable');
     await Promise.all([
         waitForReportingUpdate(page),
         page.getByRole('option', { name: 'Non Billable', exact: true }).click(),

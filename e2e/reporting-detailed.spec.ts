@@ -1,6 +1,10 @@
 import { expect } from '@playwright/test';
 import { test } from '../playwright/fixtures';
-import { goToReportingDetailed, waitForDetailedReportingUpdate } from './utils/reporting';
+import {
+    goToReportingDetailed,
+    openReportingFilter,
+    waitForDetailedReportingUpdate,
+} from './utils/reporting';
 import {
     createProjectViaApi,
     createClientViaApi,
@@ -100,7 +104,7 @@ test('test that project multiselect filters work on detailed reporting page', as
     await expect(page.getByText(`Entry for ${project2}`).first()).toBeVisible();
 
     // Open project multiselect and select project1
-    await page.getByRole('button', { name: 'Projects' }).first().click();
+    await openReportingFilter(page, 'Projects');
     await page.getByRole('option').filter({ hasText: project1 }).click();
 
     await Promise.all([page.keyboard.press('Escape'), waitForDetailedReportingUpdate(page)]);
@@ -142,7 +146,7 @@ test('test that client multiselect filters work on detailed reporting page', asy
     await expect(page.getByText(`Entry for ${project2}`).first()).toBeVisible();
 
     // Filter by client1
-    await page.getByRole('button', { name: 'Clients' }).first().click();
+    await openReportingFilter(page, 'Clients');
     await page.getByRole('option').filter({ hasText: client1 }).click();
 
     await Promise.all([page.keyboard.press('Escape'), waitForDetailedReportingUpdate(page)]);
@@ -184,7 +188,7 @@ test('test that task multiselect dropdown filters reporting by task', async ({ p
     await expect(page.getByText(`Entry for ${projectName} - ${task2}`).first()).toBeVisible();
 
     // Open task multiselect dropdown
-    await page.getByRole('button', { name: 'Tasks' }).first().click();
+    await openReportingFilter(page, 'Tasks');
 
     // Verify both tasks appear
     await expect(page.getByRole('option').filter({ hasText: task1 })).toBeVisible();
@@ -231,7 +235,7 @@ test('test that selecting multiple tasks shows correct badge count', async ({ pa
     await expect(page.getByText(`Entry for ${projectName} - ${task2}`).first()).toBeVisible();
 
     // Select both tasks
-    await page.getByRole('button', { name: 'Tasks' }).first().click();
+    await openReportingFilter(page, 'Tasks');
     await page.getByRole('option').filter({ hasText: task1 }).click();
     await page.getByRole('option').filter({ hasText: task2 }).click();
 
@@ -262,14 +266,14 @@ test('test that deselecting a task removes the filter', async ({ page, ctx }) =>
     await expect(page.getByText(`Entry for ${projectName} - ${task1}`).first()).toBeVisible();
 
     // Select task
-    await page.getByRole('button', { name: 'Tasks' }).first().click();
+    await openReportingFilter(page, 'Tasks');
     await page.getByRole('option').filter({ hasText: task1 }).click();
     await Promise.all([page.keyboard.press('Escape'), waitForDetailedReportingUpdate(page)]);
 
     await expect(page.getByRole('button', { name: 'Tasks' }).first().getByText('1')).toBeVisible();
 
     // Deselect task
-    await page.getByRole('button', { name: 'Tasks' }).first().click();
+    await openReportingFilter(page, 'Tasks');
     await page.getByRole('option').filter({ hasText: task1 }).click();
     await Promise.all([page.keyboard.press('Escape'), waitForDetailedReportingUpdate(page)]);
 
@@ -299,7 +303,7 @@ test('test that member multiselect filters work on detailed reporting page', asy
     await expect(page.getByText(`Entry for ${projectName}`).first()).toBeVisible();
 
     // Filter by the current member
-    await page.getByRole('button', { name: 'Members' }).first().click();
+    await openReportingFilter(page, 'Members');
     await page.getByRole('option').filter({ hasText: 'John Doe' }).click();
 
     await Promise.all([page.keyboard.press('Escape'), waitForDetailedReportingUpdate(page)]);
@@ -330,7 +334,7 @@ test('test that tag filter works on detailed reporting page', async ({ page, ctx
     await expect(page.getByText(`Entry with tag ${tag2}`).first()).toBeVisible();
 
     // Filter by tag1
-    await page.getByRole('button', { name: 'Tags' }).click();
+    await openReportingFilter(page, 'Tags');
     await page.getByRole('option').filter({ hasText: tag1 }).click();
 
     await Promise.all([page.keyboard.press('Escape'), waitForDetailedReportingUpdate(page)]);
@@ -357,21 +361,21 @@ test('test that billable filter works on detailed reporting page', async ({ page
     await expect(page.getByText(`Entry for ${projectName}`).first()).toBeVisible();
 
     // Filter by billable only
-    await page.getByRole('combobox').filter({ hasText: 'Billable' }).click();
+    await openReportingFilter(page, 'Billable');
     await Promise.all([
         page.getByRole('option', { name: 'Billable', exact: true }).click(),
         waitForDetailedReportingUpdate(page),
     ]);
 
     // Switch to Non Billable
-    await page.getByRole('combobox').filter({ hasText: 'Billable' }).click();
+    await openReportingFilter(page, 'Billable');
     await Promise.all([
         page.getByRole('option', { name: 'Non Billable', exact: true }).click(),
         waitForDetailedReportingUpdate(page),
     ]);
 
     // Switch back to Both
-    await page.getByRole('combobox').filter({ hasText: 'Non Billable' }).click();
+    await openReportingFilter(page, 'Billable');
     await Promise.all([
         page.getByRole('option', { name: 'Both' }).click(),
         waitForDetailedReportingUpdate(page),
@@ -408,12 +412,12 @@ test('test that combining project and task filters narrows results', async ({ pa
     await expect(page.getByText(`Entry for ${otherProject}`).first()).toBeVisible();
 
     // Filter by project
-    await page.getByRole('button', { name: 'Projects' }).first().click();
+    await openReportingFilter(page, 'Projects');
     await page.getByRole('option').filter({ hasText: projectName }).click();
     await Promise.all([page.keyboard.press('Escape'), waitForDetailedReportingUpdate(page)]);
 
     // Additionally filter by task
-    await page.getByRole('button', { name: 'Tasks' }).first().click();
+    await openReportingFilter(page, 'Tasks');
     await page.getByRole('option').filter({ hasText: task1 }).click();
     await Promise.all([page.keyboard.press('Escape'), waitForDetailedReportingUpdate(page)]);
 
@@ -456,12 +460,12 @@ test('test that combining client and member filters narrows results on detailed 
     await expect(page.getByText(`Entry for ${project2}`).first()).toBeVisible();
 
     // Filter by client
-    await page.getByRole('button', { name: 'Clients' }).first().click();
+    await openReportingFilter(page, 'Clients');
     await page.getByRole('option').filter({ hasText: client1 }).click();
     await Promise.all([page.keyboard.press('Escape'), waitForDetailedReportingUpdate(page)]);
 
     // Additionally filter by member
-    await page.getByRole('button', { name: 'Members' }).first().click();
+    await openReportingFilter(page, 'Members');
     await page.getByRole('option').filter({ hasText: 'John Doe' }).click();
     await Promise.all([page.keyboard.press('Escape'), waitForDetailedReportingUpdate(page)]);
 
@@ -500,7 +504,7 @@ test('test that combining tag and project filters narrows results', async ({ pag
     await expect(page.getByText(`Entry with tag ${tag1}`).first()).toBeVisible();
 
     // Filter by project
-    await page.getByRole('button', { name: 'Projects' }).first().click();
+    await openReportingFilter(page, 'Projects');
     await page.getByRole('option').filter({ hasText: project1 }).click();
     await Promise.all([page.keyboard.press('Escape'), waitForDetailedReportingUpdate(page)]);
 
@@ -530,7 +534,7 @@ test('test that "No Project" filter shows entries without a project', async ({ p
     await expect(page.getByText('Bare entry no project').first()).toBeVisible();
 
     // Open project dropdown and select "No Project"
-    await page.getByRole('button', { name: 'Projects' }).first().click();
+    await openReportingFilter(page, 'Projects');
     await page.getByRole('option').filter({ hasText: 'No Project' }).click();
 
     await Promise.all([page.keyboard.press('Escape'), waitForDetailedReportingUpdate(page)]);
@@ -569,7 +573,7 @@ test('test that "No Task" filter shows entries without a task', async ({ page, c
     await expect(page.getByText(`Entry for ${projectName}`).first()).toBeVisible();
 
     // Open task dropdown and select "No Task"
-    await page.getByRole('button', { name: 'Tasks' }).first().click();
+    await openReportingFilter(page, 'Tasks');
     await page.getByRole('option').filter({ hasText: 'No Task' }).click();
 
     await Promise.all([page.keyboard.press('Escape'), waitForDetailedReportingUpdate(page)]);
@@ -592,7 +596,7 @@ test('test that "No Tag" filter shows entries without tags', async ({ page, ctx 
     await expect(page.getByText('Entry without any tag').first()).toBeVisible();
 
     // Open tag dropdown and select "No Tag"
-    await page.getByRole('button', { name: 'Tags' }).click();
+    await openReportingFilter(page, 'Tags');
     await page.getByRole('option').filter({ hasText: 'No Tag' }).click();
 
     await Promise.all([page.keyboard.press('Escape'), waitForDetailedReportingUpdate(page)]);
@@ -631,7 +635,7 @@ test('test that "No Client" filter shows entries without a client', async ({ pag
     await expect(page.getByText(`Entry for ${projectNoClient}`).first()).toBeVisible();
 
     // Open client dropdown and select "No Client"
-    await page.getByRole('button', { name: 'Clients' }).first().click();
+    await openReportingFilter(page, 'Clients');
     await page.getByRole('option').filter({ hasText: 'No Client' }).click();
 
     await Promise.all([page.keyboard.press('Escape'), waitForDetailedReportingUpdate(page)]);
@@ -661,7 +665,7 @@ test('test that combining "No Project" with a project ID shows both', async ({ p
     await expect(page.getByText('Bare combined entry').first()).toBeVisible();
 
     // Select both "No Project" and the specific project
-    await page.getByRole('button', { name: 'Projects' }).first().click();
+    await openReportingFilter(page, 'Projects');
     await page.getByRole('option').filter({ hasText: 'No Project' }).click();
     await page.getByRole('option').filter({ hasText: project1 }).click();
 
@@ -702,7 +706,7 @@ test('test that keyboard navigation works in multiselect dropdown', async ({ pag
     await expect(page.getByText(`Entry for ${project1}`).first()).toBeVisible();
 
     // Open project dropdown
-    await page.getByRole('button', { name: 'Projects' }).first().click();
+    await openReportingFilter(page, 'Projects');
 
     // The search input should be focused, first item ("No Project") highlighted
     await expect(page.getByPlaceholder('Search for a Project...')).toBeFocused();

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { watchDebounced } from '@vueuse/core';
 import { MagnifyingGlassIcon, XMarkIcon } from '@heroicons/vue/20/solid';
 import ReportingFilterBadge from '@/Components/Common/Reporting/ReportingFilterBadge.vue';
@@ -25,6 +25,13 @@ function clear() {
 
 // Search while typing, but not on every key
 watchDebounced(text, apply, { debounce: 300 });
+
+// Follow a change from outside, like clearing all filters. Keeps the spaces that are being typed.
+watch(model, (value) => {
+    if (value !== text.value.trim()) {
+        text.value = value;
+    }
+});
 </script>
 
 <template>

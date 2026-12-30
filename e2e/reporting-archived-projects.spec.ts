@@ -1,7 +1,12 @@
 import { expect } from '@playwright/test';
 import { test } from '../playwright/fixtures';
 import { archiveProjectViaApi, createProjectViaApi } from './utils/api';
-import { goToReporting, waitForReportingUpdate } from './utils/reporting';
+import {
+    goToReporting,
+    openReportingFilter,
+    reportingFilter,
+    waitForReportingUpdate,
+} from './utils/reporting';
 
 // Each test registers a new user and creates test data via the API
 test.describe.configure({ timeout: 45000 });
@@ -11,9 +16,9 @@ test('test that the project filter hides archived projects', async ({ page, ctx 
     await archiveProjectViaApi(ctx, await createProjectViaApi(ctx, { name: 'Old project' }));
 
     await goToReporting(page);
-    const trigger = page.getByRole('button', { name: 'Projects' }).first();
+    const trigger = reportingFilter(page, 'Projects');
     const archived = page.getByRole('option').filter({ hasText: 'Old project' });
-    await trigger.click();
+    await openReportingFilter(page, 'Projects');
     await expect(page.getByRole('option').filter({ hasText: 'Active project' })).toBeVisible();
     await expect(archived).toHaveCount(0);
 

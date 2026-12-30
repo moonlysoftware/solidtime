@@ -1,8 +1,18 @@
 <script setup lang="ts">
+import { computed, nextTick, ref, watch, type Component } from 'vue';
 import { useBreaksEnabled } from '@/packages/ui/src/utils/useBreaksEnabled';
-import { CheckCircleIcon, LockClosedIcon, TagIcon, UserGroupIcon } from '@heroicons/vue/20/solid';
+import {
+    ArrowsUpDownIcon,
+    CheckCircleIcon,
+    LockClosedIcon,
+    MagnifyingGlassIcon,
+    TagIcon,
+    UserGroupIcon,
+    UserIcon,
+    UsersIcon,
+} from '@heroicons/vue/20/solid';
 import { FolderIcon } from '@heroicons/vue/16/solid';
-import { Check, Coffee } from '@lucide/vue';
+import { Check, Coffee, Plus, X } from '@lucide/vue';
 import { RadioGroupIndicator, RadioGroupItem, RadioGroupRoot, type AcceptableValue } from 'reka-ui';
 import BillableIcon from '@/packages/ui/src/Icons/BillableIcon.vue';
 import { useBillableRatesLock } from '@/packages/ui/src/utils/useBillableRatesLock';
@@ -15,13 +25,24 @@ import ReportingDescriptionFilter from '@/Components/Common/Reporting/ReportingD
 import ReportingFilterBadge from '@/Components/Common/Reporting/ReportingFilterBadge.vue';
 import ProjectMultiselectDropdown from '@/Components/Common/Project/ProjectMultiselectDropdown.vue';
 import ReportingProjectManagerFilter from '@/Components/Common/Project/ReportingProjectManagerFilter.vue';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/packages/ui/src';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/packages/ui/src';
 import { Button } from '@/packages/ui/src/Buttons';
 import MainContainer from '@/packages/ui/src/MainContainer.vue';
 import DateRangePicker from '@/packages/ui/src/Input/DateRangePicker.vue';
 import TagDropdown from '@/packages/ui/src/Tag/TagDropdown.vue';
 import { useTagsQuery } from '@/utils/useTagsQuery';
 import { useTagsStore } from '@/utils/useTags';
+import { canViewMembers, canViewMemberTeams } from '@/utils/permissions';
 import type { TagMatchType } from '@/types/reporting';
 
 type TimeEntryRoundingType = 'up' | 'down' | 'nearest';
@@ -65,6 +86,148 @@ function selectTagMatchType(value: AcceptableValue) {
     emit('submit');
 }
 
+type FilterKey =
+    | 'members'
+    | 'memberTeams'
+    | 'projectManagers'
+    | 'projects'
+    | 'tasks'
+    | 'clients'
+    | 'tags'
+    | 'description'
+    | 'billable'
+    | 'rounding';
+
+interface FilterOption {
+    key: FilterKey;
+    label: string;
+    icon: Component;
+    active: boolean;
+    available?: boolean;
+}
+
+const filterOptions = computed(() => {
+    const options: FilterOption[] = [
+        {
+            key: 'members',
+            label: 'Members',
+            icon: UserGroupIcon,
+            active: selectedMembers.value.length > 0,
+        },
+        {
+            key: 'memberTeams',
+            label: 'Teams',
+            icon: UsersIcon,
+            active: selectedMemberTeams.value.length > 0,
+            available: canViewMemberTeams(),
+        },
+        {
+            key: 'projects',
+            label: 'Projects',
+            icon: FolderIcon,
+            active: selectedProjects.value.length > 0,
+        },
+        {
+            key: 'projectManagers',
+            label: 'Project managers',
+            icon: UserIcon,
+            active: selectedProjectManagers.value.length > 0,
+            available: canViewMembers(),
+        },
+        {
+            key: 'tasks',
+            label: 'Tasks',
+            icon: CheckCircleIcon,
+            active: selectedTasks.value.length > 0,
+        },
+        {
+            key: 'clients',
+            label: 'Clients',
+            icon: FolderIcon,
+            active: selectedClients.value.length > 0,
+        },
+        { key: 'tags', label: 'Tags', icon: TagIcon, active: selectedTags.value.length > 0 },
+        {
+            key: 'description',
+            label: 'Description',
+            icon: MagnifyingGlassIcon,
+            active: descriptionContains.value !== '',
+        },
+        {
+            key: 'billable',
+            label: 'Billable',
+            icon: BillableIcon,
+            active: billable.value !== null,
+        },
+        {
+            key: 'rounding',
+            label: 'Rounding',
+            icon: ArrowsUpDownIcon,
+            active: roundingEnabled.value,
+        },
+    ];
+    return options.filter((option) => option.available !== false);
+});
+
+// The bar only shows the filters that are used, the others are in the "Add filter" menu. A filter
+// stays when its last value is removed, so that its dropdown does not disappear while it is open.
+const shownFilters = ref(new Set<FilterKey>());
+watch(
+    () => filterOptions.value.filter((option) => option.active).map((option) => option.key),
+    (activeKeys) => activeKeys.forEach((key) => shownFilters.value.add(key)),
+    { immediate: true }
+);
+const hiddenFilters = computed(() =>
+    filterOptions.value.filter((option) => !shownFilters.value.has(option.key))
+);
+
+const filterBar = ref<HTMLElement | null>(null);
+const billableOpen = ref(false);
+let addedFilter: FilterKey | null = null;
+
+function addFilter(key: FilterKey) {
+    if (key === 'billable' && billableRatesLocked.value) {
+        requestUpgrade();
+        return;
+    }
+    addedFilter = key;
+    shownFilters.value.add(key);
+}
+
+// Opens the added filter once the menu is closed. Before that, the menu would take the focus back.
+async function openAddedFilter(event: Event) {
+    if (!addedFilter) return;
+    event.preventDefault();
+    const key = addedFilter;
+    addedFilter = null;
+    await nextTick();
+    if (key === 'billable') {
+        // A select does not open on a click event
+        billableOpen.value = true;
+        return;
+    }
+    const filter = filterBar.value?.querySelector<HTMLElement>(`[data-filter="${key}"]`);
+    (filter?.querySelector('button') ?? filter)?.click();
+}
+
+// Back to the defaults of useReportingFilters. The period is not a filter, so it stays.
+function clearFilters() {
+    selectedMembers.value = [];
+    selectedMemberTeams.value = [];
+    selectedProjectManagers.value = [];
+    selectedProjects.value = [];
+    selectedTasks.value = [];
+    selectedClients.value = [];
+    selectedTags.value = [];
+    tagMatchType.value = 'contains';
+    descriptionContains.value = '';
+    billable.value = null;
+    entryType.value = 'work';
+    roundingEnabled.value = false;
+    shownFilters.value = new Set();
+    emit('submit');
+}
+
 async function createTag(name: string) {
     return await useTagsStore().createTag(name);
 }
@@ -73,9 +236,13 @@ async function createTag(name: string) {
 <template>
     <div class="py-2.5 w-full border-b border-default-background-separator">
         <MainContainer class="sm:flex space-y-4 sm:space-y-0 justify-between">
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <div ref="filterBar" class="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <div class="text-sm font-medium">Filters</div>
-                <MemberMultiselectDropdown v-model="selectedMembers" @submit="emit('submit')">
+                <MemberMultiselectDropdown
+                    v-if="shownFilters.has('members')"
+                    v-model="selectedMembers"
+                    data-filter="members"
+                    @submit="emit('submit')">
                     <template #trigger>
                         <ReportingFilterBadge
                             :count="selectedMembers.length"
@@ -84,8 +251,16 @@ async function createTag(name: string) {
                             :icon="UserGroupIcon" />
                     </template>
                 </MemberMultiselectDropdown>
-                <ReportingMemberTeamFilter v-model="selectedMemberTeams" @submit="emit('submit')" />
-                <ProjectMultiselectDropdown v-model="selectedProjects" @submit="emit('submit')">
+                <ReportingMemberTeamFilter
+                    v-if="shownFilters.has('memberTeams')"
+                    v-model="selectedMemberTeams"
+                    data-filter="memberTeams"
+                    @submit="emit('submit')" />
+                <ProjectMultiselectDropdown
+                    v-if="shownFilters.has('projects')"
+                    v-model="selectedProjects"
+                    data-filter="projects"
+                    @submit="emit('submit')">
                     <template #trigger>
                         <ReportingFilterBadge
                             :count="selectedProjects.length"
@@ -95,9 +270,15 @@ async function createTag(name: string) {
                     </template>
                 </ProjectMultiselectDropdown>
                 <ReportingProjectManagerFilter
+                    v-if="shownFilters.has('projectManagers')"
                     v-model="selectedProjectManagers"
+                    data-filter="projectManagers"
                     @submit="emit('submit')" />
-                <TaskMultiselectDropdown v-model="selectedTasks" @submit="emit('submit')">
+                <TaskMultiselectDropdown
+                    v-if="shownFilters.has('tasks')"
+                    v-model="selectedTasks"
+                    data-filter="tasks"
+                    @submit="emit('submit')">
                     <template #trigger>
                         <ReportingFilterBadge
                             :count="selectedTasks.length"
@@ -106,7 +287,11 @@ async function createTag(name: string) {
                             :icon="CheckCircleIcon" />
                     </template>
                 </TaskMultiselectDropdown>
-                <ClientMultiselectDropdown v-model="selectedClients" @submit="emit('submit')">
+                <ClientMultiselectDropdown
+                    v-if="shownFilters.has('clients')"
+                    v-model="selectedClients"
+                    data-filter="clients"
+                    @submit="emit('submit')">
                     <template #trigger>
                         <ReportingFilterBadge
                             :count="selectedClients.length"
@@ -116,6 +301,7 @@ async function createTag(name: string) {
                     </template>
                 </ClientMultiselectDropdown>
                 <TagDropdown
+                    v-if="shownFilters.has('tags')"
                     v-model="selectedTags"
                     :create-tag
                     :tags="tags"
@@ -125,6 +311,7 @@ async function createTag(name: string) {
                             :count="selectedTags.length"
                             :active="selectedTags.length > 0"
                             title="Tags"
+                            data-filter="tags"
                             :icon="TagIcon" />
                     </template>
                     <template #content-before-list>
@@ -156,10 +343,13 @@ async function createTag(name: string) {
                         </div>
                     </template>
                 </TagDropdown>
-                <ReportingDescriptionFilter v-model="descriptionContains" />
+                <ReportingDescriptionFilter
+                    v-if="shownFilters.has('description')"
+                    v-model="descriptionContains"
+                    data-filter="description" />
 
                 <Button
-                    v-if="billableRatesLocked"
+                    v-if="shownFilters.has('billable') && billableRatesLocked"
                     variant="outline"
                     size="sm"
                     data-testid="billable_filter_locked"
@@ -168,8 +358,13 @@ async function createTag(name: string) {
                     <span class="text-text-secondary">Billable</span>
                     <LockClosedIcon class="!w-3 text-text-tertiary" />
                 </Button>
-                <Select v-else v-model="billable" @update:model-value="emit('submit')">
+                <Select
+                    v-else-if="shownFilters.has('billable')"
+                    v-model="billable"
+                    v-model:open="billableOpen"
+                    @update:model-value="emit('submit')">
                     <SelectTrigger
+                        data-filter="billable"
                         size="sm"
                         variant="outline"
                         :active="billable !== null"
@@ -226,10 +421,44 @@ async function createTag(name: string) {
                     </SelectContent>
                 </Select>
                 <ReportingRoundingControls
+                    v-if="shownFilters.has('rounding')"
                     v-model:enabled="roundingEnabled"
                     v-model:type="roundingType"
                     v-model:minutes="roundingMinutes"
+                    data-filter="rounding"
                     @change="emit('submit')" />
+                <DropdownMenu v-if="hiddenFilters.length > 0">
+                    <DropdownMenuTrigger as-child>
+                        <Button variant="outline" size="sm" class="border-dashed">
+                            <Plus class="-ml-0.5 h-4 w-4 text-text-quaternary" />
+                            <span class="text-nowrap">Add filter</span>
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                        align="start"
+                        class="min-w-48"
+                        @close-auto-focus="openAddedFilter">
+                        <DropdownMenuItem
+                            v-for="option in hiddenFilters"
+                            :key="option.key"
+                            class="gap-2"
+                            @select="addFilter(option.key)">
+                            <component :is="option.icon" class="h-4 w-4 text-icon-default" />
+                            <span>{{ option.label }}</span>
+                            <LockClosedIcon
+                                v-if="option.key === 'billable' && billableRatesLocked"
+                                class="ml-auto !w-3 text-text-tertiary" />
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+                <Button
+                    v-if="shownFilters.size > 0 || entryType !== 'work'"
+                    variant="ghost"
+                    size="sm"
+                    @click="clearFilters">
+                    <X class="h-4 w-4 text-text-quaternary" />
+                    <span class="text-text-secondary">Clear filters</span>
+                </Button>
             </div>
             <div>
                 <DateRangePicker

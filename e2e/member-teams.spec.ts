@@ -10,6 +10,7 @@ import {
 import {
     goToReporting,
     goToReportingDetailed,
+    openReportingFilter,
     saveAsSharedReport,
     waitForDetailedReportingUpdate,
     waitForReportingUpdate,
@@ -100,7 +101,7 @@ test('test that the detailed report can be filtered by one or more teams', async
     await expect(ownerEntry).toBeVisible();
     await expect(placeholderEntry).toBeVisible();
 
-    await filter.click();
+    await openReportingFilter(page, 'Teams');
     await Promise.all([
         waitForDetailedReportingUpdate(page),
         page.getByRole('option').filter({ hasText: ownerTeam.name }).click(),
@@ -124,7 +125,7 @@ test('test that a shared report keeps the team filter of the overview', async ({
 
     await goToReporting(page);
     await expect(page.getByText('3:00:00').first()).toBeVisible();
-    await page.getByTestId('member_team_filter').click();
+    await openReportingFilter(page, 'Teams');
     await Promise.all([
         waitForReportingUpdate(page),
         page.getByRole('option').filter({ hasText: team.name }).click(),
@@ -141,6 +142,8 @@ test('test that a shared report keeps the team filter of the overview', async ({
 
 test('test that employees do not see teams', async ({ employee }) => {
     await goToReportingDetailed(employee.page);
-    await expect(employee.page.getByRole('button', { name: 'Projects' }).first()).toBeVisible();
-    await expect(employee.page.getByTestId('member_team_filter')).toHaveCount(0);
+    await employee.page.getByRole('button', { name: 'Add filter' }).click();
+    const option = (name: string) => employee.page.getByRole('menuitem', { name, exact: true });
+    await expect(option('Projects')).toBeVisible();
+    await expect(option('Teams')).toHaveCount(0);
 });

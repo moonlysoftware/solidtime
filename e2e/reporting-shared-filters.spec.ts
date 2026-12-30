@@ -3,22 +3,20 @@ import type { Page } from '@playwright/test';
 import { PLAYWRIGHT_BASE_URL } from '../playwright/config';
 import { test } from '../playwright/fixtures';
 import { createProjectViaApi, createTaskViaApi, createTimeEntryViaApi } from './utils/api';
-import { goToReporting } from './utils/reporting';
+import { goToReporting, openReportingFilter, reportingFilter } from './utils/reporting';
 
 // Each test registers a new user and creates test data via the API
 test.describe.configure({ timeout: 45000 });
 
 const view = (page: Page) => page.getByTestId('reporting_view');
-const filter = (page: Page, name: string) =>
-    view(page).getByRole('button', { name, exact: false }).first();
 
 async function openTab(page: Page, name: 'Overview' | 'Detailed') {
     await view(page).getByRole('tab', { name }).click();
     await page.waitForURL(name === 'Detailed' ? '**/reporting/detailed' : '**/reporting');
 }
 
-async function selectOption(page: Page, filterName: string, option: string) {
-    await filter(page, filterName).click();
+async function selectOption(page: Page, filterName: 'Projects', option: string) {
+    await openReportingFilter(page, filterName);
     await page.getByRole('option').filter({ hasText: option }).click();
     await page.keyboard.press('Escape');
 }
@@ -39,14 +37,14 @@ test('test that the filters of the overview are kept in the detailed report and 
 
     await goToReporting(page);
     await selectOption(page, 'Projects', 'Website');
-    await page.getByTestId('description_filter').click();
+    await openReportingFilter(page, 'Description');
     await page.getByLabel('Search in descriptions').fill('meeting');
     await page.keyboard.press('Enter');
     await expect(view(page).getByText('1:00:00').first()).toBeVisible();
 
     await openTab(page, 'Detailed');
-    await expect(filter(page, 'Projects')).toContainText('1');
-    await expect(page.getByTestId('description_filter')).toContainText('Description: meeting');
+    await expect(reportingFilter(page, 'Projects')).toContainText('1');
+    await expect(reportingFilter(page, 'Description')).toContainText('Description: meeting');
     await expect(page.getByText('Website meeting').first()).toBeVisible();
     await expect(page.getByText('Website development')).toHaveCount(0);
     await expect(page.getByText('Webshop meeting')).toHaveCount(0);
@@ -55,7 +53,7 @@ test('test that the filters of the overview are kept in the detailed report and 
     await selectOption(page, 'Projects', 'Webshop');
     await expect(page.getByText('Webshop meeting').first()).toBeVisible();
     await openTab(page, 'Overview');
-    await expect(filter(page, 'Projects')).toContainText('2');
+    await expect(reportingFilter(page, 'Projects')).toContainText('2');
     await expect(view(page).getByText('2:00:00').first()).toBeVisible();
 });
 
@@ -78,13 +76,13 @@ test('test that the project manager filter is kept in the detailed report', asyn
     }
 
     await goToReporting(page);
-    await page.getByTestId('project_manager_filter').click();
+    await openReportingFilter(page, 'Project managers');
     await page.getByRole('option', { name: 'John Doe' }).click();
     await page.keyboard.press('Escape');
     await expect(view(page).getByText('1:00:00').first()).toBeVisible();
 
     await openTab(page, 'Detailed');
-    await expect(page.getByTestId('project_manager_filter')).toContainText('1');
+    await expect(reportingFilter(page, 'Project managers')).toContainText('1');
     await expect(page.getByText('Managed work', { exact: true }).first()).toBeVisible();
     await expect(page.getByText('Unmanaged work', { exact: true })).toHaveCount(0);
 });
@@ -109,18 +107,18 @@ test('test that opening a task keeps the filters, but not the task in the overvi
     });
 
     await goToReporting(page);
-    await page.getByTestId('description_filter').click();
+    await openReportingFilter(page, 'Description');
     await page.getByLabel('Search in descriptions').fill('meeting');
     await page.keyboard.press('Enter');
     await view(page).getByRole('link', { name: 'Design', exact: true }).click();
     await page.waitForURL(`**/reporting/detailed?task=${task.id}`);
-    await expect(filter(page, 'Tasks')).toContainText('1');
+    await expect(reportingFilter(page, 'Tasks')).toContainText('1');
     await expect(page.getByText('Design meeting').first()).toBeVisible();
     await expect(page.getByText('Design work')).toHaveCount(0);
 
     await openTab(page, 'Overview');
-    await expect(page.getByTestId('description_filter')).toContainText('Description: meeting');
-    await expect(filter(page, 'Tasks')).toHaveText('Tasks');
+    await expect(reportingFilter(page, 'Description')).toContainText('Description: meeting');
+    await expect(reportingFilter(page, 'Tasks')).toHaveCount(0);
 });
 
 test('test that a deleted project is removed from the kept filters', async ({ page, ctx }) => {
@@ -129,7 +127,7 @@ test('test that a deleted project is removed from the kept filters', async ({ pa
 
     await goToReporting(page);
     await selectOption(page, 'Projects', 'Website');
-    await expect(view(page).getByText('No time entries found')).toBeVisible();
+    await expect(view(page).getByText('No time entries found').first()).toBeVisible();
 
     const response = await ctx.request.delete(
         `${PLAYWRIGHT_BASE_URL}/api/v1/organizations/${ctx.orgId}/projects/${project.id}`
@@ -138,5 +136,79 @@ test('test that a deleted project is removed from the kept filters', async ({ pa
     await page.reload();
 
     await expect(view(page).getByText('1:00:00').first()).toBeVisible();
-    await expect(filter(page, 'Projects')).toHaveText('Projects');
+    await expect(reportingFilter(page, 'Projects')).toHaveText('Projects');
+});
+
+test('test that all filters can be cleared at once', async ({ page, ctx }) => {
+    const project = await createProjectViaApi(ctx, { name: 'Website' });
+    await createTimeEntryViaApi(ctx, {
+        description: 'Website meeting',
+        duration: '1h',
+        projectId: project.id,
+    });
+    await createTimeEntryViaApi(ctx, { description: 'Development', duration: '2h' });
+    const clearButton = view(page).getByRole('button', { name: 'Clear filters' });
+    const range = page.getByTestId('date_range_picker_display');
+
+    await goToReporting(page);
+    await expect(view(page).getByText('3:00:00').first()).toBeVisible();
+    await expect(clearButton).toHaveCount(0);
+
+    await range.click();
+    await page.getByRole('button', { name: 'This Week' }).click();
+    await page.keyboard.press('Escape');
+    await selectOption(page, 'Projects', 'Website');
+    await openReportingFilter(page, 'Description');
+    await page.getByLabel('Search in descriptions').fill('meeting');
+    await page.keyboard.press('Enter');
+    await expect(view(page).getByText('1:00:00').first()).toBeVisible();
+
+    await clearButton.click();
+    await expect(clearButton).toHaveCount(0);
+    await expect(page.locator('[data-filter]')).toHaveCount(0);
+    await expect(view(page).getByText('3:00:00').first()).toBeVisible();
+    // The period stays
+    await expect(range).toContainText('This Week');
+
+    // Opening and closing the search does not bring the cleared text back
+    await openReportingFilter(page, 'Description');
+    await expect(page.getByLabel('Search in descriptions')).toHaveValue('');
+    await page.keyboard.press('Enter');
+    await expect(reportingFilter(page, 'Description')).toHaveText('Description');
+
+    // The detailed report starts without the filters as well
+    await openTab(page, 'Detailed');
+    await expect(page.getByText('Development').first()).toBeVisible();
+    await expect(page.getByText('Website meeting').first()).toBeVisible();
+    await expect(clearButton).toHaveCount(0);
+});
+
+test('test that every filter can be added to the bar', async ({ page }) => {
+    await goToReporting(page);
+    await expect(page.locator('[data-filter]')).toHaveCount(0);
+
+    // Adding a filter opens it, and removes it from the menu
+    await openReportingFilter(page, 'Members');
+    await expect(page.getByRole('option', { name: 'John Doe' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Add filter' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Tasks' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Members' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    for (const [name, content] of [
+        ['Teams', page.getByPlaceholder(/^Search for a Team/)],
+        ['Projects', page.getByPlaceholder(/^Search for a Project/)],
+        ['Project managers', page.getByPlaceholder(/^Search for a Project manager/)],
+        ['Tasks', page.getByPlaceholder(/^Search for a Task/)],
+        ['Clients', page.getByPlaceholder(/^Search for a Client/)],
+        ['Tags', page.getByPlaceholder(/^Search for a Tag/)],
+        ['Description', page.getByLabel('Search in descriptions')],
+        ['Billable', page.getByRole('option', { name: 'Non Billable' })],
+    ] as const) {
+        await openReportingFilter(page, name);
+        await expect(content).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(content).toHaveCount(0);
+    }
 });

@@ -21,8 +21,9 @@ import {
 import {
     goToReporting,
     goToReportingShared,
-    waitForReportingUpdate,
+    openReportingFilter,
     saveAsSharedReport,
+    waitForReportingUpdate,
 } from './utils/reporting';
 
 // Each test registers a new user and creates test data via API
@@ -198,7 +199,7 @@ test('test that shared report respects project filter', async ({ page, ctx }) =>
     await expect(page.getByTestId('reporting_view').getByText(projectA)).toBeVisible();
 
     // Filter by project A
-    await page.getByRole('button', { name: 'Projects' }).first().click();
+    await openReportingFilter(page, 'Projects');
     await Promise.all([
         page.getByRole('option').filter({ hasText: projectA }).click(),
         waitForReportingUpdate(page),
@@ -233,7 +234,7 @@ test('test that shared report with No Project filter shows entries without a pro
     await expect(page.getByTestId('reporting_view').getByText(projectName)).toBeVisible();
 
     // Filter by "No Project"
-    await page.getByRole('button', { name: 'Projects' }).first().click();
+    await openReportingFilter(page, 'Projects');
     await Promise.all([
         page.getByRole('option').filter({ hasText: 'No Project' }).click(),
         waitForReportingUpdate(page),
@@ -276,7 +277,7 @@ test('test that shared report with No Task filter shows entries without a task',
     await expect(page.getByTestId('reporting_view').getByText(projectName)).toBeVisible();
 
     // Filter by "No Task"
-    await page.getByRole('button', { name: 'Tasks' }).first().click();
+    await openReportingFilter(page, 'Tasks');
     await Promise.all([
         page.getByRole('option').filter({ hasText: 'No Task' }).click(),
         waitForReportingUpdate(page),
@@ -316,7 +317,7 @@ test('test that shared report respects task filter', async ({ page, ctx }) => {
     await expect(page.getByTestId('reporting_view').getByText(projectName)).toBeVisible();
 
     // Filter by task A
-    await page.getByRole('button', { name: 'Tasks' }).first().click();
+    await openReportingFilter(page, 'Tasks');
     await Promise.all([
         page.getByRole('option').filter({ hasText: taskA }).click(),
         waitForReportingUpdate(page),
@@ -359,7 +360,7 @@ test('test that shared report respects client filter', async ({ page, ctx }) => 
     await expect(page.getByTestId('reporting_view').getByText(projectA)).toBeVisible();
 
     // Filter by client A
-    await page.getByRole('button', { name: 'Clients' }).first().click();
+    await openReportingFilter(page, 'Clients');
     await Promise.all([
         page.getByRole('option').filter({ hasText: clientA }).click(),
         waitForReportingUpdate(page),
@@ -395,7 +396,7 @@ test('test that shared report respects tag filter', async ({ page, ctx }) => {
     ).toBeVisible();
 
     // Filter by tag A
-    await page.getByRole('button', { name: 'Tags' }).first().click();
+    await openReportingFilter(page, 'Tags');
     await Promise.all([
         page.getByRole('option').filter({ hasText: tagA }).click(),
         waitForReportingUpdate(page),
@@ -427,7 +428,7 @@ test('test that shared report respects member filter', async ({ page, ctx }) => 
     await expect(page.getByTestId('reporting_view').getByText(projectName)).toBeVisible();
 
     // Filter by current member (John Doe)
-    await page.getByRole('button', { name: 'Members' }).first().click();
+    await openReportingFilter(page, 'Members');
     await Promise.all([
         page.getByRole('option').filter({ hasText: 'John Doe' }).click(),
         waitForReportingUpdate(page),
@@ -459,7 +460,7 @@ test('test that shared report with billable filter only shows billable entries',
     ).toBeVisible();
 
     // Filter by billable only
-    await page.getByRole('combobox').filter({ hasText: 'Billable' }).click();
+    await openReportingFilter(page, 'Billable');
     await Promise.all([
         page.getByRole('option', { name: 'Billable', exact: true }).click(),
         waitForReportingUpdate(page),
@@ -632,7 +633,7 @@ test('test that shared report with No Client filter shows entries without a clie
     await expect(page.getByTestId('reporting_view').getByText(projectName)).toBeVisible();
 
     // Filter by "No Client"
-    await page.getByRole('button', { name: 'Clients' }).first().click();
+    await openReportingFilter(page, 'Clients');
     await Promise.all([
         page.getByRole('option').filter({ hasText: 'No Client' }).click(),
         waitForReportingUpdate(page),
@@ -662,7 +663,7 @@ test('test that shared report with No Tag filter shows entries without tags', as
     await expect(page.getByText('Total', { exact: true })).toBeVisible();
 
     // Filter by "No Tag"
-    await page.getByRole('button', { name: 'Tags' }).first().click();
+    await openReportingFilter(page, 'Tags');
     await Promise.all([
         page.getByRole('option').filter({ hasText: 'No Tag' }).click(),
         waitForReportingUpdate(page),

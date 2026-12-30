@@ -2,7 +2,12 @@ import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { test } from '../playwright/fixtures';
 import { createTimeEntryViaApi } from './utils/api';
-import { goToReporting, goToReportingDetailed, saveAsSharedReport } from './utils/reporting';
+import {
+    goToReporting,
+    goToReportingDetailed,
+    openReportingFilter,
+    saveAsSharedReport,
+} from './utils/reporting';
 
 // Each test registers a new user and creates test data via the API
 test.describe.configure({ timeout: 45000 });
@@ -27,7 +32,7 @@ test('test that the detailed report can be searched by description', async ({ pa
     );
 
     // Part of a word, in another case
-    await filter(page).click();
+    await openReportingFilter(page, 'Description');
     await searchField(page).fill('MEETING');
     await expect(page.getByText('Teammeeting').first()).toBeVisible();
     await expect(page.getByText('Development')).toHaveCount(0);
@@ -52,7 +57,7 @@ test('test that a shared report keeps the description search of the overview', a
 
     await goToReporting(page);
     await expect(page.getByText('3:00:00').first()).toBeVisible();
-    await filter(page).click();
+    await openReportingFilter(page, 'Description');
     await searchField(page).fill('nothing has this');
     await expect(page.getByText('No time entries found').first()).toBeVisible();
     await searchField(page).fill('meeting');

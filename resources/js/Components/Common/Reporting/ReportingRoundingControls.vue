@@ -26,6 +26,8 @@ const TimeEntryRoundingType = {
 
 type TimeEntryRoundingType = (typeof TimeEntryRoundingType)[keyof typeof TimeEntryRoundingType];
 
+defineOptions({ inheritAttrs: false });
+
 interface Props {
     enabled: boolean;
     type: TimeEntryRoundingType;
@@ -144,7 +146,7 @@ const iconClass = computed(() => {
 <template>
     <Popover>
         <PopoverTrigger as-child>
-            <Button variant="outline" size="sm" :class="twMerge(activeClass)">
+            <Button v-bind="$attrs" variant="outline" size="sm" :class="twMerge(activeClass)">
                 <ArrowsUpDownIcon :class="iconClass" />
                 Rounding {{ enabled ? 'on' : 'off' }}
             </Button>
