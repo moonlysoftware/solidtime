@@ -205,4 +205,100 @@ describe('TimeTrackerProjectTaskDropdown', () => {
         // the task expander keeps showing all of the project's tasks
         expect(wrapper.text()).toContain('2 Tasks');
     });
+
+    describe('always requires a task', () => {
+        const project = {
+            id: 'p-1',
+            name: 'Portal',
+            color: '#fff',
+            client_id: null,
+            is_archived: false,
+        } as unknown as Project;
+        const tasks = [
+            { id: 't-1', name: 'design', project_id: 'p-1', is_done: false },
+            { id: 't-2', name: 'build', project_id: 'p-1', is_done: false },
+        ] as unknown as Task[];
+
+        it('toggles the tasks instead of selecting the project on click', async () => {
+            const wrapper = mountDropdown({ projects: [project], tasks });
+            await flushPromises();
+            const row = wrapper.find('[data-project-id="p-1"]');
+
+            await row.trigger('click');
+            expect(wrapper.emitted('changed')).toBeUndefined();
+            expect(row.attributes('aria-expanded')).toBe('true');
+            expect(wrapper.findAll('[data-task-id]')).toHaveLength(2);
+
+            await row.trigger('click');
+            expect(wrapper.findAll('[data-task-id]')).toHaveLength(0);
+
+            await row.trigger('click');
+            await wrapper.find('[data-task-id="t-2"]').trigger('click');
+            expect(wrapper.emitted('changed')).toEqual([['p-1', 't-2']]);
+        });
+
+        it('does not select a project without open tasks', async () => {
+            const wrapper = mountDropdown({
+                projects: [project],
+                tasks: [{ ...tasks[0]!, is_done: true }],
+            });
+            await flushPromises();
+            const row = wrapper.find('[data-project-id="p-1"]');
+
+            expect(row.text()).toContain('No tasks');
+            expect(row.attributes('aria-disabled')).toBe('true');
+            await row.trigger('click');
+            expect(wrapper.emitted('changed')).toBeUndefined();
+        });
+
+        it('keeps an opened project open when suggestions arrive', async () => {
+            let resolveSuggestions!: (suggestions: unknown[]) => void;
+            const wrapper = mountDropdown({
+                projects: [project],
+                tasks,
+                description: 'Fix sign-in',
+                suggest: () => new Promise((resolve) => (resolveSuggestions = resolve)),
+            });
+            await flushPromises();
+            const search = wrapper.find('[data-testid="client_dropdown_search"]');
+            await search.trigger('keydown', { key: 'ArrowDown' });
+            await search.trigger('keydown', { key: 'Enter' });
+            await search.trigger('keydown', { key: 'ArrowDown' });
+
+            resolveSuggestions([
+                { project_id: 'p-1', project_name: 'Portal', task_id: null, task_name: null },
+            ]);
+            await flushPromises();
+
+            expect(wrapper.text()).toContain('Suggested');
+            expect(wrapper.findAll('[data-task-id]')).toHaveLength(2);
+            await search.trigger('keydown', { key: 'Enter' });
+            expect(wrapper.emitted('changed')).toEqual([['p-1', 't-2']]);
+        });
+
+        it('selects a task found by its name with enter', async () => {
+            const wrapper = mountDropdown({ projects: [project], tasks });
+            await flushPromises();
+            const search = wrapper.find('[data-testid="client_dropdown_search"]');
+
+            await search.setValue('build');
+            await search.trigger('keydown', { key: 'Enter' });
+            await search.trigger('keydown', { key: 'Enter' });
+            expect(wrapper.emitted('changed')).toEqual([['p-1', 't-2']]);
+        });
+
+        it('opens the project with enter and selects a task with the arrow keys and enter', async () => {
+            const wrapper = mountDropdown({ projects: [project], tasks });
+            await flushPromises();
+            const search = wrapper.find('[data-testid="client_dropdown_search"]');
+
+            await search.trigger('keydown', { key: 'ArrowDown' });
+            await search.trigger('keydown', { key: 'Enter' });
+            expect(wrapper.emitted('changed')).toBeUndefined();
+
+            await search.trigger('keydown', { key: 'ArrowDown' });
+            await search.trigger('keydown', { key: 'Enter' });
+            expect(wrapper.emitted('changed')).toEqual([['p-1', 't-2']]);
+        });
+    });
 });

@@ -1,6 +1,7 @@
 import { expect, test } from '../playwright/fixtures';
 import { PLAYWRIGHT_BASE_URL } from '../playwright/config';
 import { createProjectViaApi, createTaskViaApi } from './utils/api';
+import { pickProjectTask, withTask } from './utils/projectTask';
 
 test.use({ timezoneId: 'UTC' });
 
@@ -34,7 +35,7 @@ test('suggestions only select a project and task after a click', async ({ page, 
 });
 
 test('the normal picker works when suggestions fail', async ({ page, ctx }) => {
-    await createProjectViaApi(ctx, { name: 'Customer portal' });
+    await withTask(ctx, createProjectViaApi(ctx, { name: 'Customer portal' }));
     await page.route('**/project-task-suggestions', (route) =>
         route.fulfill({ status: 503, json: {} })
     );
@@ -44,6 +45,6 @@ test('the normal picker works when suggestions fail', async ({ page, ctx }) => {
     await timer.getByRole('button', { name: 'No Project', exact: true }).click();
     await page.getByTestId('client_dropdown_search').fill('Customer portal');
     await expect(page.getByText('Suggested', { exact: true })).toHaveCount(0);
-    await page.getByRole('option').filter({ hasText: 'Customer portal' }).click();
-    await expect(timer.getByRole('button', { name: 'Customer portal', exact: true })).toBeVisible();
+    await pickProjectTask(page, 'Customer portal');
+    await expect(timer.getByRole('button', { name: /Customer portal/ })).toBeVisible();
 });

@@ -11,6 +11,7 @@ import {
     updateOrganizationSettingViaApi,
     type TestContext,
 } from './utils/api';
+import { pickProjectTask, withTask } from './utils/projectTask';
 
 // ──────────────────────────────────────────────────
 // Helpers
@@ -104,7 +105,11 @@ async function chooseRowIdentity(page: Page, optionName: string) {
         .catch(() => false);
 
     if (dialogVisible) {
-        await dialog.getByRole('option', { name: optionName }).click();
+        if (optionName === 'No Project') {
+            await dialog.getByRole('option', { name: optionName }).click();
+        } else {
+            await pickProjectTask(page, optionName);
+        }
         return;
     }
 
@@ -112,7 +117,7 @@ async function chooseRowIdentity(page: Page, optionName: string) {
 
     const row = page.locator('[data-testid="timesheet_row"]').first();
     await row.getByText('No Project').click();
-    await page.getByText(optionName).click();
+    await pickProjectTask(page, optionName);
 }
 
 // ──────────────────────────────────────────────────
@@ -195,7 +200,7 @@ test('timesheet groups entries by project and task combination', async ({ page, 
 // ──────────────────────────────────────────────────
 
 test('entering duration in empty cell creates a time entry', async ({ page, ctx }) => {
-    await createProjectViaApi(ctx, { name: 'Duration Test' });
+    await withTask(ctx, createProjectViaApi(ctx, { name: 'Duration Test' }));
 
     await Promise.all([goToTimesheet(page), waitForTimesheetLoad(page)]);
 
@@ -546,7 +551,7 @@ test('copy last week with time entries creates rows and entries', async ({ page,
 // ──────────────────────────────────────────────────
 
 test('can remove an empty project row without confirmation', async ({ page, ctx }) => {
-    const project = await createProjectViaApi(ctx, { name: 'Empty Remove Project' });
+    const project = await withTask(ctx, createProjectViaApi(ctx, { name: 'Empty Remove Project' }));
 
     await Promise.all([goToTimesheet(page), waitForTimesheetLoad(page)]);
 
@@ -647,7 +652,7 @@ test('cell correctly sums multiple entries for same project+day', async ({ page,
 // ──────────────────────────────────────────────────
 
 test('cell accepts various duration input formats', async ({ page, ctx }) => {
-    await createProjectViaApi(ctx, { name: 'Format Test' });
+    await withTask(ctx, createProjectViaApi(ctx, { name: 'Format Test' }));
 
     await Promise.all([goToTimesheet(page), waitForTimesheetLoad(page)]);
 
