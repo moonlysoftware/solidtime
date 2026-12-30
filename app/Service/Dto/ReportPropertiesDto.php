@@ -41,6 +41,11 @@ class ReportPropertiesDto implements Castable
      */
     public ?Collection $memberIds = null;
 
+    /**
+     * @var Collection<int, string>|null
+     */
+    public ?Collection $memberTeamIds = null;
+
     public ?bool $billable = null;
 
     /**
@@ -117,6 +122,8 @@ class ReportPropertiesDto implements Castable
                 $dto->start = $data->start !== null ? Carbon::createFromFormat('Y-m-d\TH:i:s\Z', $data->start) : null;
                 $dto->active = $data->active;
                 $dto->setMemberIds($data->memberIds !== null ? (array) $data->memberIds : null);
+                // Note: memberTeamIds was added later so it is possible that the value is missing in persisted reports in the DB
+                $dto->setMemberTeamIds(isset($data->memberTeamIds) ? (array) $data->memberTeamIds : null);
                 $dto->billable = $data->billable;
                 $dto->setClientIds($data->clientIds !== null ? (array) $data->clientIds : null);
                 $dto->setProjectIds($data->projectIds !== null ? (array) $data->projectIds : null);
@@ -153,6 +160,7 @@ class ReportPropertiesDto implements Castable
                     'start' => $value->start->toIso8601ZuluString(),
                     'active' => $value->active,
                     'memberIds' => $value->memberIds?->toArray(),
+                    'memberTeamIds' => $value->memberTeamIds?->toArray(),
                     'billable' => $value->billable,
                     'clientIds' => $value->clientIds?->toArray(),
                     'projectIds' => $value->projectIds?->toArray(),
@@ -185,6 +193,14 @@ class ReportPropertiesDto implements Castable
     public function setMemberIds(?array $memberIds): void
     {
         $this->memberIds = $memberIds !== null && count($memberIds) > 0 ? TimeEntryFilter::idArrayToCollection($memberIds) : null;
+    }
+
+    /**
+     * @param  array<mixed>|null  $memberTeamIds
+     */
+    public function setMemberTeamIds(?array $memberTeamIds): void
+    {
+        $this->memberTeamIds = $memberTeamIds !== null && count($memberTeamIds) > 0 ? TimeEntryFilter::idArrayToCollection($memberTeamIds) : null;
     }
 
     /**

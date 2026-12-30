@@ -6,6 +6,7 @@ namespace Tests\Unit\Service;
 
 use App\Enums\TagMatchType;
 use App\Models\Client;
+use App\Models\MemberTeam;
 use App\Models\Project;
 use App\Models\Tag;
 use App\Models\Task;
@@ -507,5 +508,37 @@ class TimeEntryFilterTest extends TestCaseWithDatabase
         $this->assertCount(1, $timeEntries);
         $this->assertTrue($timeEntries->contains($timeEntryWithTag));
         $this->assertFalse($timeEntries->contains($timeEntryWithoutTag));
+    }
+
+    public function test_add_member_team_ids_filter_returns_nothing_for_a_team_that_does_not_exist_anymore(): void
+    {
+        // Arrange
+        $entry = TimeEntry::factory()->create();
+        $memberTeam = MemberTeam::factory()->withMembers($entry->member)->create();
+        $builder = TimeEntry::query();
+        $builderAfterDeletion = TimeEntry::query();
+
+        // Act
+        (new TimeEntryFilter($builder))->addMemberTeamIdsFilter([$memberTeam->getKey()]);
+        $countBeforeDeletion = $builder->count();
+        $memberTeam->delete();
+        (new TimeEntryFilter($builderAfterDeletion))->addMemberTeamIdsFilter([$memberTeam->getKey()]);
+
+        // Assert
+        $this->assertSame(1, $countBeforeDeletion);
+        $this->assertSame(0, $builderAfterDeletion->count());
+    }
+
+    public function test_add_member_team_ids_filter_with_empty_array_or_null_applies_no_filter(): void
+    {
+        // Arrange
+        TimeEntry::factory()->create();
+        $builder = TimeEntry::query();
+
+        // Act
+        (new TimeEntryFilter($builder))->addMemberTeamIdsFilter([])->addMemberTeamIdsFilter(null);
+
+        // Assert
+        $this->assertSame(1, $builder->count());
     }
 }

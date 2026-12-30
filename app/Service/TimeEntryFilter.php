@@ -11,6 +11,7 @@ use App\Models\TimeEntry;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -138,6 +139,24 @@ class TimeEntryFilter
             return $this;
         }
         $this->builder->whereIn('member_id', $memberIds);
+
+        return $this;
+    }
+
+    /**
+     * Filters by the current members of the teams. A deleted team has no members, so it never matches anything.
+     *
+     * @param  array<string>|null  $memberTeamIds
+     */
+    public function addMemberTeamIdsFilter(?array $memberTeamIds): self
+    {
+        // An empty selection is no constraint, the same as null
+        if ($memberTeamIds === null || count($memberTeamIds) === 0) {
+            return $this;
+        }
+        $this->builder->whereIn('member_id', DB::table('member_team_members')
+            ->select('member_id')
+            ->whereIn('member_team_id', $memberTeamIds));
 
         return $this;
     }

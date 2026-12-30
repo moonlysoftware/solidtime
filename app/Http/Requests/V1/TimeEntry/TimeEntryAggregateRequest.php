@@ -29,6 +29,8 @@ use Korridor\LaravelModelValidationRules\Rules\ExistsEloquent;
  */
 class TimeEntryAggregateRequest extends BaseFormRequest
 {
+    use MemberTeamFilterRules;
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -68,6 +70,7 @@ class TimeEntryAggregateRequest extends BaseFormRequest
                     return $builder->whereBelongsTo($this->organization, 'organization');
                 })->uuid(),
             ],
+            ...$this->memberTeamFilterRules(),
 
             // Filter by user ID
             'user_id' => [

@@ -212,6 +212,7 @@ class TimeEntryController extends Controller
         $filter->addActiveFilter($request->input('active'));
         $filter->addMemberIdFilter($member);
         $filter->addMemberIdsFilter($request->input('member_ids'));
+        $filter->addMemberTeamIdsFilter($request->input('member_team_ids'));
         $filter->addProjectIdsFilter($request->input('project_ids'));
         $filter->addTagIdsFilter($request->input('tag_ids'), $request->getTagMatchType());
         $filter->addTaskIdsFilter($request->input('task_ids'));
@@ -581,6 +582,7 @@ class TimeEntryController extends Controller
         $filter->addActiveFilter($request->input('active'));
         $filter->addMemberIdFilter($member);
         $filter->addMemberIdsFilter($request->input('member_ids'));
+        $filter->addMemberTeamIdsFilter($request->input('member_team_ids'));
         $filter->addProjectIdsFilter($request->input('project_ids'));
         $filter->addTagIdsFilter($request->input('tag_ids'), $request->getTagMatchType());
         $filter->addTaskIdsFilter($request->input('task_ids'));

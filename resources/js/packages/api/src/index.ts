@@ -69,6 +69,10 @@ export type MemberRole = InviteMemberBody['role'];
 export type CreateTagBody = ZodiosBodyByAlias<SolidTimeApi, 'createTag'>;
 export type UpdateTagBody = ZodiosBodyByAlias<SolidTimeApi, 'updateTag'>;
 
+export type MemberTeam = ZodiosResponseByAlias<SolidTimeApi, 'getMemberTeams'>['data'][0];
+export type CreateMemberTeamBody = ZodiosBodyByAlias<SolidTimeApi, 'createMemberTeam'>;
+export type UpdateMemberTeamBody = ZodiosBodyByAlias<SolidTimeApi, 'updateMemberTeam'>;
+
 export type ImportType = ZodiosResponseByAlias<SolidTimeApi, 'getImporters'>['data'][0];
 export type Import = ZodiosResponseByAlias<SolidTimeApi, 'getImport'>['data'];
 export type ImportReport = NonNullable<Import['report']>;

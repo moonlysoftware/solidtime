@@ -77,6 +77,15 @@ class ReportStoreRequest extends BaseFormRequest
                 'string',
                 'uuid',
             ],
+            // Filter by the members of teams, team IDs are OR combined
+            'properties.member_team_ids' => [
+                'nullable',
+                'array',
+            ],
+            'properties.member_team_ids.*' => [
+                'string',
+                'uuid',
+            ],
             'properties.billable' => [
                 'nullable',
                 'boolean',

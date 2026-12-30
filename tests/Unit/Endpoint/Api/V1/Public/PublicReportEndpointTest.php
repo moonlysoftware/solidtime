@@ -10,6 +10,8 @@ use App\Enums\TimeEntryAggregationTypeInterval;
 use App\Enums\TimeEntryType;
 use App\Enums\Weekday;
 use App\Models\Client;
+use App\Models\Member;
+use App\Models\MemberTeam;
 use App\Models\Organization;
 use App\Models\Project;
 use App\Models\Report;
@@ -767,5 +769,44 @@ class PublicReportEndpointTest extends ApiEndpointTestAbstract
                 'grouped_type' => TimeEntryAggregationType::Project->value,
             ],
         ]);
+    }
+
+    public function test_show_only_contains_time_entries_of_the_current_members_of_the_team(): void
+    {
+        // Arrange
+        $organization = Organization::factory()->create();
+        $inTeam = Member::factory()->forOrganization($organization)->create();
+        $notInTeam = Member::factory()->forOrganization($organization)->create();
+        $memberTeam = MemberTeam::factory()->forOrganization($organization)->withMembers($inTeam)->create();
+        $reportDto = new ReportPropertiesDto;
+        $reportDto->start = Carbon::now()->subDays(2);
+        $reportDto->end = Carbon::now();
+        $reportDto->group = TimeEntryAggregationType::Project;
+        $reportDto->subGroup = TimeEntryAggregationType::Task;
+        $reportDto->historyGroup = TimeEntryAggregationTypeInterval::Day;
+        $reportDto->weekStart = Weekday::Monday;
+        $reportDto->timezone = 'UTC';
+        $reportDto->setMemberTeamIds([$memberTeam->getKey()]);
+        $report = Report::factory()->forOrganization($organization)->public()->create([
+            'public_until' => null,
+            'properties' => $reportDto,
+        ]);
+        TimeEntry::factory()->forOrganization($organization)->forMember($inTeam)->startWithDuration(Carbon::now()->subDay(), 100)->create();
+        TimeEntry::factory()->forOrganization($organization)->forMember($notInTeam)->startWithDuration(Carbon::now()->subDay(), 20)->create();
+        $seconds = fn (): int => $this->getJson(route('api.v1.public.reports.show'), ['X-Api-Key' => $report->share_secret])
+            ->assertOk()
+            ->json('data.seconds');
+
+        // Act
+        $secondsBefore = $seconds();
+        $memberTeam->members()->attach($notInTeam->getKey());
+        $secondsAfterJoining = $seconds();
+        $memberTeam->delete();
+        $secondsAfterDeletion = $seconds();
+
+        // Assert
+        $this->assertSame(100, $secondsBefore);
+        $this->assertSame(120, $secondsAfterJoining);
+        $this->assertSame(0, $secondsAfterDeletion);
     }
 }

@@ -106,6 +106,7 @@ class ReportController extends Controller
         $properties->end = $request->getPropertyEnd();
         $properties->active = $request->getPropertyActive();
         $properties->setMemberIds($request->input('properties.member_ids', null));
+        $properties->setMemberTeamIds($request->input('properties.member_team_ids', null));
         $properties->billable = $request->getPropertyBillable();
         $properties->setClientIds($request->input('properties.client_ids', null));
         $properties->setProjectIds($request->input('properties.project_ids', null));

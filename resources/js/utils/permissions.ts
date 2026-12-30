@@ -89,6 +89,22 @@ export function canInvitePlaceholderMembers() {
     return currentUserHasPermission('members:invite-placeholder');
 }
 
+export function canViewMemberTeams() {
+    return currentUserHasPermission('member-teams:view');
+}
+
+export function canCreateMemberTeams() {
+    return currentUserHasPermission('member-teams:create');
+}
+
+export function canUpdateMemberTeams() {
+    return currentUserHasPermission('member-teams:update');
+}
+
+export function canDeleteMemberTeams() {
+    return currentUserHasPermission('member-teams:delete');
+}
+
 export function canCreateInvitations() {
     return currentUserHasPermission('invitations:create');
 }

@@ -28,6 +28,8 @@ use LogicException;
  */
 class TimeEntryIndexExportRequest extends TimeEntryIndexRequest
 {
+    use MemberTeamFilterRules;
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -63,6 +65,7 @@ class TimeEntryIndexExportRequest extends TimeEntryIndexRequest
                     return $builder->whereBelongsTo($this->organization, 'organization');
                 }),
             ],
+            ...$this->memberTeamFilterRules(),
             // Filter by client IDs, client IDs are OR combined
             'client_ids' => [
                 'array',

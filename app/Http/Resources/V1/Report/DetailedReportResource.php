@@ -48,6 +48,8 @@ class DetailedReportResource extends BaseResource
                 'active' => $this->resource->properties->active,
                 /** @var array<string>|null $member_ids Filter by multiple member IDs, member IDs are OR combined */
                 'member_ids' => $this->resource->properties->memberIds?->toArray(),
+                /** @var array<string>|null $member_team_ids Filter by team IDs, team IDs are OR combined */
+                'member_team_ids' => $this->resource->properties->memberTeamIds?->toArray(),
                 /** Filter by billable status */
                 'billable' => $this->resource->properties->billable,
                 /** Filter by time entry type */

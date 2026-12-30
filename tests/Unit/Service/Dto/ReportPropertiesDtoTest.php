@@ -109,4 +109,19 @@ class ReportPropertiesDtoTest extends TestCase
         $this->assertNull($dto->tagIds);
         $this->assertNull($dto->taskIds);
     }
+
+    public function test_member_team_ids_are_null_for_reports_persisted_before_teams_existed(): void
+    {
+        // Arrange
+        $properties = $this->getBaseProperties();
+        $propertiesWithTeam = [...$properties, 'memberTeamIds' => ['1b0f1b32-0def-4932-8829-b68f52161987']];
+
+        // Act
+        $dto = $this->castFromJson($properties);
+        $dtoWithTeam = $this->castFromJson($propertiesWithTeam);
+
+        // Assert
+        $this->assertNull($dto->memberTeamIds);
+        $this->assertSame(['1b0f1b32-0def-4932-8829-b68f52161987'], $dtoWithTeam->memberTeamIds?->toArray());
+    }
 }

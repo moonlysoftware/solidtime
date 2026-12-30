@@ -8,6 +8,7 @@ use App\Enums\Role;
 use App\Enums\TimeEntryType;
 use App\Models\Goal;
 use App\Models\Member;
+use App\Models\MemberTeam;
 use App\Models\Organization;
 use App\Models\OrganizationInvitation;
 use App\Models\Project;
@@ -504,5 +505,25 @@ class MemberServiceTest extends TestCaseWithDatabase
         // Assert
         $this->assertDatabaseMissing(Member::class, ['id' => $placeholderMember->getKey()]);
         $this->assertDatabaseHas(TimeEntry::class, ['id' => $timeEntry->getKey(), 'member_id' => $newMember->getKey(), 'user_id' => $user->getKey()]);
+    }
+
+    public function test_assign_organization_entities_to_different_member_moves_the_member_to_the_new_member_in_teams(): void
+    {
+        // Arrange
+        $organization = Organization::factory()->create();
+        $fromMember = Member::factory()->forOrganization($organization)->create();
+        $toMember = Member::factory()->forOrganization($organization)->create();
+        $otherMember = Member::factory()->forOrganization($organization)->create();
+        $teamOfFrom = MemberTeam::factory()->forOrganization($organization)->withMembers($fromMember, $otherMember)->create();
+        $teamOfBoth = MemberTeam::factory()->forOrganization($organization)->withMembers($fromMember, $toMember)->create();
+        $teamOfOther = MemberTeam::factory()->forOrganization($organization)->withMembers($otherMember)->create();
+
+        // Act
+        $this->memberService->assignOrganizationEntitiesToDifferentMember($organization, $fromMember, $toMember);
+
+        // Assert
+        $this->assertEqualsCanonicalizing([$toMember->getKey(), $otherMember->getKey()], $teamOfFrom->members()->get()->modelKeys());
+        $this->assertSame([$toMember->getKey()], $teamOfBoth->members()->get()->modelKeys());
+        $this->assertSame([$otherMember->getKey()], $teamOfOther->members()->get()->modelKeys());
     }
 }

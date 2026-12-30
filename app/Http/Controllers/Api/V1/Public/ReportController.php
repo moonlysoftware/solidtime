@@ -59,6 +59,7 @@ class ReportController extends Controller
         $filter->addBillable($properties->billable);
         $filter->addType($properties->timeEntryType);
         $filter->addMemberIdsFilter($properties->memberIds?->toArray());
+        $filter->addMemberTeamIdsFilter($properties->memberTeamIds?->toArray());
         $filter->addProjectIdsFilter($properties->projectIds?->toArray());
         $filter->addTagIdsFilter($properties->tagIds?->toArray(), $properties->tagMatchType);
         $filter->addTaskIdsFilter($properties->taskIds?->toArray());

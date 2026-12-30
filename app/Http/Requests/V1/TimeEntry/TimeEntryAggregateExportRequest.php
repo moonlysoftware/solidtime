@@ -32,6 +32,8 @@ use LogicException;
  */
 class TimeEntryAggregateExportRequest extends BaseFormRequest
 {
+    use MemberTeamFilterRules;
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -83,6 +85,7 @@ class TimeEntryAggregateExportRequest extends BaseFormRequest
                     return $builder->whereBelongsTo($this->organization, 'organization');
                 })->uuid(),
             ],
+            ...$this->memberTeamFilterRules(),
 
             // Filter by user ID
             'user_id' => [

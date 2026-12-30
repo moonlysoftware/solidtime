@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\GoalController;
 use App\Http\Controllers\Api\V1\ImportController;
 use App\Http\Controllers\Api\V1\InvitationController;
 use App\Http\Controllers\Api\V1\MemberController;
+use App\Http\Controllers\Api\V1\MemberTeamController;
 use App\Http\Controllers\Api\V1\OrganizationController;
 use App\Http\Controllers\Api\V1\ProjectController;
 use App\Http\Controllers\Api\V1\ProjectMemberController;
@@ -60,6 +61,14 @@ Route::prefix('v1')->name('v1.')->group(static function (): void {
             Route::post('/members/{member}/invite-placeholder', [MemberController::class, 'invitePlaceholder'])->name('invite-placeholder');
             Route::post('/members/{member}/make-placeholder', [MemberController::class, 'makePlaceholder'])->name('make-placeholder');
             Route::post('member/{member}/merge-into', [MemberController::class, 'mergeInto'])->name('merge-into');
+        });
+
+        // Member team routes
+        Route::name('member-teams.')->prefix('/organizations/{organization}')->group(static function (): void {
+            Route::get('/member-teams', [MemberTeamController::class, 'index'])->name('index');
+            Route::post('/member-teams', [MemberTeamController::class, 'store'])->name('store')->middleware('check-organization-blocked');
+            Route::put('/member-teams/{memberTeam}', [MemberTeamController::class, 'update'])->name('update')->middleware('check-organization-blocked');
+            Route::delete('/member-teams/{memberTeam}', [MemberTeamController::class, 'destroy'])->name('destroy');
         });
 
         // User routes

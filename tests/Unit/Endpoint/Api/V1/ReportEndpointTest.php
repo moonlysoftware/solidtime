@@ -11,6 +11,7 @@ use App\Enums\TimeEntryType;
 use App\Enums\Weekday;
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Models\Client;
+use App\Models\MemberTeam;
 use App\Models\Project;
 use App\Models\Report;
 use App\Models\Tag;
@@ -989,5 +990,38 @@ class ReportEndpointTest extends ApiEndpointTestAbstract
         // Assert
         $response->assertStatus(422);
         $response->assertInvalid(['properties.tag_match_type']);
+    }
+
+    public function test_store_endpoint_stores_the_team_filter(): void
+    {
+        // Arrange
+        $data = $this->createUserWithPermission([
+            'reports:create',
+            'projects:view:all',
+            'time-entries:view:all',
+        ]);
+        $memberTeam = MemberTeam::factory()->forOrganization($data->organization)->create();
+        Passport::actingAs($data->user);
+
+        // Act
+        $response = $this->postJson(route('api.v1.reports.store', [$data->organization->getKey()]), [
+            'name' => 'Report of a team',
+            'is_public' => false,
+            'properties' => [
+                'start' => Carbon::now()->subDays(30)->toIso8601ZuluString(),
+                'end' => Carbon::now()->toIso8601ZuluString(),
+                'group' => TimeEntryAggregationType::Project->value,
+                'sub_group' => TimeEntryAggregationType::Task->value,
+                'history_group' => TimeEntryAggregationType::Day->value,
+                'member_team_ids' => [$memberTeam->getKey()],
+            ],
+        ]);
+
+        // Assert
+        $response->assertStatus(201);
+        $response->assertJsonPath('data.properties.member_team_ids', [$memberTeam->getKey()]);
+        /** @var Report $report */
+        $report = Report::query()->findOrFail($response->json('data.id'));
+        $this->assertSame([$memberTeam->getKey()], $report->properties->memberTeamIds?->toArray());
     }
 }

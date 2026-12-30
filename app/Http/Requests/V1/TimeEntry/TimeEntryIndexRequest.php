@@ -27,6 +27,8 @@ use Korridor\LaravelModelValidationRules\Rules\ExistsEloquent;
  */
 class TimeEntryIndexRequest extends BaseFormRequest
 {
+    use MemberTeamFilterRules;
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -55,6 +57,7 @@ class TimeEntryIndexRequest extends BaseFormRequest
                     return $builder->whereBelongsTo($this->organization, 'organization');
                 })->uuid(),
             ],
+            ...$this->memberTeamFilterRules(),
             // Filter by client IDs, client IDs are OR combined
             'client_ids' => [
                 'array',

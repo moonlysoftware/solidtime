@@ -10,6 +10,7 @@ import ReportingRoundingControls from '@/Components/Common/Reporting/ReportingRo
 import TaskMultiselectDropdown from '@/Components/Common/Task/TaskMultiselectDropdown.vue';
 import ClientMultiselectDropdown from '@/Components/Common/Client/ClientMultiselectDropdown.vue';
 import MemberMultiselectDropdown from '@/Components/Common/Member/MemberMultiselectDropdown.vue';
+import ReportingMemberTeamFilter from '@/Components/Common/MemberTeam/ReportingMemberTeamFilter.vue';
 import ReportingFilterBadge from '@/Components/Common/Reporting/ReportingFilterBadge.vue';
 import ProjectMultiselectDropdown from '@/Components/Common/Project/ProjectMultiselectDropdown.vue';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/packages/ui/src';
@@ -24,6 +25,7 @@ import type { TagMatchType } from '@/types/reporting';
 type TimeEntryRoundingType = 'up' | 'down' | 'nearest';
 
 const selectedMembers = defineModel<string[]>('selectedMembers', { required: true });
+const selectedMemberTeams = defineModel<string[]>('selectedMemberTeams', { required: true });
 const selectedProjects = defineModel<string[]>('selectedProjects', { required: true });
 const selectedTasks = defineModel<string[]>('selectedTasks', { required: true });
 const selectedClients = defineModel<string[]>('selectedClients', { required: true });
@@ -76,6 +78,7 @@ async function createTag(name: string) {
                             :icon="UserGroupIcon" />
                     </template>
                 </MemberMultiselectDropdown>
+                <ReportingMemberTeamFilter v-model="selectedMemberTeams" @submit="emit('submit')" />
                 <ProjectMultiselectDropdown v-model="selectedProjects" @submit="emit('submit')">
                     <template #trigger>
                         <ReportingFilterBadge

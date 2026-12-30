@@ -11,17 +11,24 @@ import MemberInviteModal from '@/Components/Common/Member/MemberInviteModal.vue'
 import type { Role } from '@/types/jetstream';
 import PageTitle from '@/Components/Common/PageTitle.vue';
 import InvitationTable from '@/Components/Common/Invitation/InvitationTable.vue';
-import { canCreateInvitations } from '@/utils/permissions';
+import MemberTeamTable from '@/Components/Common/MemberTeam/MemberTeamTable.vue';
+import MemberTeamEditModal from '@/Components/Common/MemberTeam/MemberTeamEditModal.vue';
+import {
+    canCreateInvitations,
+    canCreateMemberTeams,
+    canViewMemberTeams,
+} from '@/utils/permissions';
 import { useTableSortState } from '@/utils/useTableSortState';
 import type { SortColumn } from '@/Components/Common/Member/MemberTable.vue';
 
 const inviteMember = ref(false);
+const createMemberTeam = ref(false);
 
 defineProps<{
     availableRoles: Role[];
 }>();
 
-const activeTab = ref<'all' | 'invitations'>('all');
+const activeTab = ref<'all' | 'teams' | 'invitations'>('all');
 
 const { tableState, handleSort } = useTableSortState<SortColumn>('member-table-state', {
     sortColumn: 'name',
@@ -37,15 +44,23 @@ const { tableState, handleSort } = useTableSortState<SortColumn>('member-table-s
                 <PageTitle :icon="UserGroupIcon" title="Members"> </PageTitle>
                 <TabBar v-model="activeTab">
                     <TabBarItem value="all">All</TabBarItem>
+                    <TabBarItem v-if="canViewMemberTeams()" value="teams">Teams</TabBarItem>
                     <TabBarItem value="invitations">Invitations</TabBarItem>
                 </TabBar>
             </div>
             <SecondaryButton
-                v-if="canCreateInvitations()"
+                v-if="activeTab === 'teams' && canCreateMemberTeams()"
+                :icon="PlusIcon"
+                @click="createMemberTeam = true"
+                >Create team</SecondaryButton
+            >
+            <SecondaryButton
+                v-else-if="canCreateInvitations()"
                 :icon="PlusIcon"
                 @click="inviteMember = true"
                 >Invite member</SecondaryButton
             >
+            <MemberTeamEditModal v-model:show="createMemberTeam" />
             <MemberInviteModal
                 v-model:show="inviteMember"
                 :available-roles="availableRoles"
@@ -56,6 +71,7 @@ const { tableState, handleSort } = useTableSortState<SortColumn>('member-table-s
             :sort-column="tableState.sortColumn"
             :sort-direction="tableState.sortDirection"
             @sort="handleSort"></MemberTable>
+        <MemberTeamTable v-if="activeTab === 'teams'" />
         <InvitationTable v-if="activeTab === 'invitations'"></InvitationTable>
     </AppLayout>
 </template>
