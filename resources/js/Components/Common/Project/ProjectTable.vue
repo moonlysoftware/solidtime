@@ -5,15 +5,25 @@ import { FolderPlusIcon } from '@heroicons/vue/24/solid';
 import { PlusIcon } from '@heroicons/vue/16/solid';
 import { computed, ref, watch } from 'vue';
 import ProjectCreateModal from '@/packages/ui/src/Project/ProjectCreateModal.vue';
+import ProjectManagerField from '@/Components/Common/Project/ProjectManagerField.vue';
 import ProjectTableHeading from '@/Components/Common/Project/ProjectTableHeading.vue';
 import ProjectTableRow from '@/Components/Common/Project/ProjectTableRow.vue';
 import Pagination from '@/packages/ui/src/Pagination.vue';
 import LoadingSpinner from '@/packages/ui/src/LoadingSpinner.vue';
 
 export type SortColumn =
-    'name' | 'client_name' | 'spent_time' | 'progress' | 'billable_rate' | 'status' | 'visibility';
+    | 'name'
+    | 'client_name'
+    | 'project_manager'
+    | 'spent_time'
+    | 'progress'
+    | 'billable_rate'
+    | 'status'
+    | 'visibility';
 export type { SortDirection } from '@/utils/useSortableTable';
-import { canCreateProjects } from '@/utils/permissions';
+import { canCreateProjects, canViewMembers } from '@/utils/permissions';
+import { useMembersQuery } from '@/utils/useMembersQuery';
+import { indexBy } from '@/utils/indexBy';
 import type { CreateProjectBody, Project, Client, CreateClientBody } from '@/packages/api/src';
 import { useProjectsStore } from '@/utils/useProjects';
 import { useClientsStore } from '@/utils/useClients';
@@ -57,6 +67,14 @@ const clientNameMap = computed(() => {
     return map;
 });
 
+const { members } = useMembersQuery({ enabled: canViewMembers });
+const membersById = computed(() => indexBy(members.value, 'id'));
+function getProjectManagerName(project: Project) {
+    return project.project_manager_id
+        ? membersById.value.get(project.project_manager_id)?.name
+        : undefined;
+}
+
 // Define column accessors for sorting.
 // Numeric columns use sortDescFirst so that the first click (chevron down) sorts highest-first,
 // while text columns default to ascending (A-Z) on first click (chevron down).
@@ -71,6 +89,10 @@ const columns = computed<SortableColumnDef<Project, SortColumn>[]>(() => [
             if (!row.client_id) return undefined;
             return (clientNameMap.value.get(row.client_id) ?? '').toLowerCase();
         },
+    },
+    {
+        id: 'project_manager',
+        accessorFn: (row: Project) => getProjectManagerName(row)?.toLowerCase(),
     },
     {
         id: 'spent_time',
@@ -162,7 +184,7 @@ async function createClient(client: CreateClientBody): Promise<Client | undefine
 }
 
 const gridTemplate = computed(() => {
-    return `grid-template-columns: minmax(300px, 1fr) minmax(150px, auto) minmax(140px, auto) minmax(130px, auto) ${props.showBillableRate ? 'minmax(130px, auto)' : ''} minmax(120px, auto) minmax(120px, auto) 80px;`;
+    return `grid-template-columns: minmax(300px, 1fr) minmax(150px, auto) ${canViewMembers() ? 'minmax(150px, auto)' : ''} minmax(140px, auto) minmax(130px, auto) ${props.showBillableRate ? 'minmax(130px, auto)' : ''} minmax(120px, auto) minmax(120px, auto) 80px;`;
 });
 </script>
 
@@ -174,7 +196,11 @@ const gridTemplate = computed(() => {
         :currency="getOrganizationCurrencyString()"
         :organization-billable-rate="organization?.billable_rate ?? null"
         :clients="clients"
-        :enable-estimated-time="isAllowedToPerformPremiumAction()"></ProjectCreateModal>
+        :enable-estimated-time="isAllowedToPerformPremiumAction()">
+        <template #fields="{ project }">
+            <ProjectManagerField v-model="project.project_manager_id" />
+        </template>
+    </ProjectCreateModal>
     <div class="flow-root max-w-[100vw] overflow-x-auto">
         <div class="inline-block min-w-full align-middle">
             <div data-testid="project_table" class="grid min-w-full" :style="gridTemplate">
@@ -207,6 +233,7 @@ const gridTemplate = computed(() => {
                 <template v-for="project in paginatedProjects" :key="project.id">
                     <ProjectTableRow
                         :show-billable-rate="props.showBillableRate"
+                        :project-manager-name="getProjectManagerName(project)"
                         :project="project"></ProjectTableRow>
                 </template>
             </div>

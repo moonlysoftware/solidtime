@@ -50,6 +50,8 @@ class DetailedReportResource extends BaseResource
                 'member_ids' => $this->resource->properties->memberIds?->toArray(),
                 /** @var array<string>|null $member_team_ids Filter by team IDs, team IDs are OR combined */
                 'member_team_ids' => $this->resource->properties->memberTeamIds?->toArray(),
+                /** @var array<string>|null $project_manager_ids Filter by the project managers (member IDs) of the projects, member IDs are OR combined */
+                'project_manager_ids' => $this->resource->properties->projectManagerIds?->toArray(),
                 /** Filter by text in the description */
                 'description_contains' => $this->resource->properties->descriptionContains,
                 /** Filter by billable status */

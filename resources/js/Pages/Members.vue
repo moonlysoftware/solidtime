@@ -28,7 +28,7 @@ defineProps<{
     availableRoles: Role[];
 }>();
 
-const activeTab = ref<'all' | 'teams' | 'invitations'>('all');
+const activeTab = ref<'active' | 'archived' | 'teams' | 'invitations'>('active');
 
 const { tableState, handleSort } = useTableSortState<SortColumn>('member-table-state', {
     sortColumn: 'name',
@@ -43,7 +43,8 @@ const { tableState, handleSort } = useTableSortState<SortColumn>('member-table-s
             <div class="flex items-center space-x-4 sm:space-x-6">
                 <PageTitle :icon="UserGroupIcon" title="Members"> </PageTitle>
                 <TabBar v-model="activeTab">
-                    <TabBarItem value="all">All</TabBarItem>
+                    <TabBarItem value="active">Active</TabBarItem>
+                    <TabBarItem value="archived">Archived</TabBarItem>
                     <TabBarItem v-if="canViewMemberTeams()" value="teams">Teams</TabBarItem>
                     <TabBarItem value="invitations">Invitations</TabBarItem>
                 </TabBar>
@@ -67,7 +68,8 @@ const { tableState, handleSort } = useTableSortState<SortColumn>('member-table-s
                 @close="activeTab = 'invitations'"></MemberInviteModal>
         </MainContainer>
         <MemberTable
-            v-if="activeTab === 'all'"
+            v-if="activeTab === 'active' || activeTab === 'archived'"
+            :archived="activeTab === 'archived'"
             :sort-column="tableState.sortColumn"
             :sort-direction="tableState.sortDirection"
             @sort="handleSort"></MemberTable>

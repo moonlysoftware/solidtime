@@ -216,6 +216,14 @@ class MemberService
 
         app(MemberTeamService::class)->moveTeamsToDifferentMember($fromMember, $toMember);
 
+        // Projects that $fromMember manages
+        Project::query()
+            ->whereBelongsTo($organization, 'organization')
+            ->where('project_manager_id', '=', $fromMember->getKey())
+            ->update([
+                'project_manager_id' => $toMember->getKey(),
+            ]);
+
         // Goal member filters: the time entries of $fromMember now belong to $toMember, so the filters follow them
         $goalsWithMemberFilter = Goal::query()
             ->whereBelongsTo($organization, 'organization')

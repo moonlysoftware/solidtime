@@ -15,6 +15,7 @@ const NONE_ID = 'none';
 interface ReportingFilters {
     selectedMembers: string[];
     selectedMemberTeams: string[];
+    selectedProjectManagers: string[];
     descriptionContains: string;
     selectedProjects: string[];
     selectedTasks: string[];
@@ -39,6 +40,7 @@ export function useReportingFilters() {
         () => ({
             selectedMembers: [],
             selectedMemberTeams: [],
+            selectedProjectManagers: [],
             descriptionContains: '',
             selectedProjects: [],
             selectedTasks: [],
@@ -55,7 +57,9 @@ export function useReportingFilters() {
     );
     const refs = toRefs<ReportingFilters>(filters);
 
-    removeDeletedItems(refs.selectedMembers, useMembersQuery());
+    const membersQuery = useMembersQuery();
+    removeDeletedItems(refs.selectedMembers, membersQuery);
+    removeDeletedItems(refs.selectedProjectManagers, membersQuery);
     removeDeletedItems(refs.selectedMemberTeams, useMemberTeamsQuery());
     removeDeletedItems(refs.selectedProjects, useProjectsQuery());
     removeDeletedItems(refs.selectedTasks, useTasksQuery());

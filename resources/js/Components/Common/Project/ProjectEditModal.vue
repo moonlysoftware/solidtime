@@ -16,6 +16,7 @@ import { ChevronDown } from '@lucide/vue';
 import { UserCircleIcon } from '@heroicons/vue/20/solid';
 import EstimatedTimeSection from '@/packages/ui/src/EstimatedTimeSection.vue';
 import { Field, FieldGroup, FieldLabel } from '@/packages/ui/src/field';
+import ProjectManagerField from '@/Components/Common/Project/ProjectManagerField.vue';
 import ProjectPlannedBillableRates from '@/Components/Common/Project/ProjectPlannedBillableRates.vue';
 import ProjectBillableRateModal from '@/packages/ui/src/Project/ProjectBillableRateModal.vue';
 import { getOrganizationCurrencyString } from '@/utils/money';
@@ -43,6 +44,7 @@ const project = ref<CreateProjectBody>({
     name: props.originalProject.name,
     color: props.originalProject.color,
     client_id: props.originalProject.client_id,
+    project_manager_id: props.originalProject.project_manager_id,
     billable_rate: props.originalProject.billable_rate,
     is_billable: props.originalProject.is_billable,
     estimated_time: props.originalProject.estimated_time,
@@ -122,6 +124,7 @@ async function submitBillableRate(from: string | null = null) {
                         </template>
                     </ClientDropdown>
                 </Field>
+                <ProjectManagerField v-model="project.project_manager_id" />
                 <ProjectEditBillableSection
                     v-model:is-billable="project.is_billable"
                     v-model:billable-rate="project.billable_rate"

@@ -21,10 +21,13 @@ import { useOrganizationQuery } from '@/utils/useOrganizationQuery';
 import { isAllowedToPerformPremiumAction } from '@/utils/billing';
 import { useStorage } from '@vueuse/core';
 import { useTableSortState } from '@/utils/useTableSortState';
+import ProjectManagerField from '@/Components/Common/Project/ProjectManagerField.vue';
+import ProjectManagerFilterBadge from '@/Components/Common/Project/ProjectManagerFilterBadge.vue';
 import ProjectsFilterDropdown from '@/Components/Common/Project/ProjectsFilterDropdown.vue';
-import ProjectStatusFilterBadge from '@/Components/Common/Project/ProjectStatusFilterBadge.vue';
 import ProjectVisibilityFilterBadge from '@/Components/Common/Project/ProjectVisibilityFilterBadge.vue';
 import ProjectClientFilterBadge from '@/Components/Common/Project/ProjectClientFilterBadge.vue';
+import { TabBar, TabBarItem } from '@/packages/ui/src';
+import { hasProjectManager } from '@/utils/projectManagers';
 import { NO_CLIENT_ID } from '@/Components/Common/Project/constants';
 import type { SortColumn, SortDirection } from '@/Components/Common/Project/ProjectTable.vue';
 
@@ -39,7 +42,7 @@ interface ProjectTableState {
     sortDirection: SortDirection;
     filters: {
         clientIds: string[];
-        status: 'active' | 'archived' | 'all';
+        projectManagerIds: string[];
         visibility: 'public' | 'private' | 'all';
     };
 }
@@ -51,7 +54,7 @@ const { tableState, handleSort } = useTableSortState<SortColumn, ProjectTableSta
         sortDirection: 'asc',
         filters: {
             clientIds: [],
-            status: 'all',
+            projectManagerIds: [],
             visibility: 'all',
         },
     },
@@ -63,6 +66,8 @@ const { tableState, handleSort } = useTableSortState<SortColumn, ProjectTableSta
         filters: { ...defaults.filters, ...storage.filters },
     })
 );
+
+const activeTab = ref<'active' | 'archived'>('active');
 
 // Not persisted, so a reload never starts silently filtered
 const search = ref('');
@@ -77,11 +82,7 @@ const filteredProjects = computed(() => {
             return false;
         }
 
-        // Status filter
-        if (tableState.value.filters.status === 'active' && project.is_archived) {
-            return false;
-        }
-        if (tableState.value.filters.status === 'archived' && !project.is_archived) {
+        if (project.is_archived !== (activeTab.value === 'archived')) {
             return false;
         }
 
@@ -106,24 +107,22 @@ const filteredProjects = computed(() => {
             }
         }
 
-        return true;
+        return hasProjectManager(project, tableState.value.filters.projectManagerIds);
     });
 });
 
 const hasActiveFilters = computed(() => {
     return (
         search.value.trim() !== '' ||
-        tableState.value.filters.status !== 'all' ||
+        // Projects can also be hidden because they are on the other tab
+        projects.value.length > 0 ||
         tableState.value.filters.visibility !== 'all' ||
-        tableState.value.filters.clientIds.length > 0
+        tableState.value.filters.clientIds.length > 0 ||
+        tableState.value.filters.projectManagerIds.length > 0
     );
 });
 
 // Helper functions for active filters
-function removeStatusFilter() {
-    tableState.value.filters.status = 'all';
-}
-
 function removeVisibilityFilter() {
     tableState.value.filters.visibility = 'all';
 }
@@ -154,6 +153,10 @@ const showBillableRate = computed(() => {
         <MainContainer class="py-3 sm:pt-5 flex justify-between items-center">
             <div class="flex items-center space-x-3 sm:space-x-6">
                 <PageTitle :icon="FolderIcon" title="Projects"></PageTitle>
+                <TabBar v-model="activeTab">
+                    <TabBarItem value="active">Active</TabBarItem>
+                    <TabBarItem value="archived">Archived</TabBarItem>
+                </TabBar>
             </div>
             <SecondaryButton
                 v-if="canCreateProjects()"
@@ -169,7 +172,11 @@ const showBillableRate = computed(() => {
                 :currency="getOrganizationCurrencyString()"
                 :organization-billable-rate="organization?.billable_rate ?? null"
                 :clients="clients"
-                @submit="createProject"></ProjectCreateModal>
+                @submit="createProject">
+                <template #fields="{ project }">
+                    <ProjectManagerField v-model="project.project_manager_id" />
+                </template>
+            </ProjectCreateModal>
         </MainContainer>
         <MainContainer>
             <div class="flex items-center gap-2 py-1">
@@ -179,15 +186,6 @@ const showBillableRate = computed(() => {
                     @update:filters="tableState.filters = $event" />
 
                 <!-- Active Filters -->
-                <ProjectStatusFilterBadge
-                    v-if="tableState.filters.status !== 'all'"
-                    data-testid="status-filter-badge"
-                    :value="tableState.filters.status"
-                    @remove="removeStatusFilter"
-                    @update:value="
-                        tableState.filters.status = $event as 'active' | 'archived' | 'all'
-                    " />
-
                 <ProjectVisibilityFilterBadge
                     v-if="tableState.filters.visibility !== 'all'"
                     data-testid="visibility-filter-badge"
@@ -204,6 +202,11 @@ const showBillableRate = computed(() => {
                     :clients="clients"
                     @remove="removeClientFilter"
                     @update:value="tableState.filters.clientIds = $event as string[]" />
+
+                <ProjectManagerFilterBadge
+                    v-if="tableState.filters.projectManagerIds.length > 0"
+                    v-model="tableState.filters.projectManagerIds"
+                    data-testid="project-manager-filter-badge" />
 
                 <div class="relative">
                     <Search

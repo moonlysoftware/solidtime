@@ -59,6 +59,36 @@ test('test that the filters of the overview are kept in the detailed report and 
     await expect(view(page).getByText('2:00:00').first()).toBeVisible();
 });
 
+test('test that the project manager filter is kept in the detailed report', async ({
+    page,
+    ctx,
+}) => {
+    const managed = await createProjectViaApi(ctx, { name: 'Managed' });
+    const other = await createProjectViaApi(ctx, { name: 'Unmanaged' });
+    const response = await ctx.request.put(
+        `${PLAYWRIGHT_BASE_URL}/api/v1/organizations/${ctx.orgId}/projects/${managed.id}`,
+        { data: { ...managed, client_id: null, project_manager_id: ctx.memberId } }
+    );
+    expect(response.status()).toBe(200);
+    for (const [description, projectId] of [
+        ['Managed work', managed.id],
+        ['Unmanaged work', other.id],
+    ]) {
+        await createTimeEntryViaApi(ctx, { description, duration: '1h', projectId });
+    }
+
+    await goToReporting(page);
+    await page.getByTestId('project_manager_filter').click();
+    await page.getByRole('option', { name: 'John Doe' }).click();
+    await page.keyboard.press('Escape');
+    await expect(view(page).getByText('1:00:00').first()).toBeVisible();
+
+    await openTab(page, 'Detailed');
+    await expect(page.getByTestId('project_manager_filter')).toContainText('1');
+    await expect(page.getByText('Managed work', { exact: true }).first()).toBeVisible();
+    await expect(page.getByText('Unmanaged work', { exact: true })).toHaveCount(0);
+});
+
 test('test that opening a task keeps the filters, but not the task in the overview', async ({
     page,
     ctx,

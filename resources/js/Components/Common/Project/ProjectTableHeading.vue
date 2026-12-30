@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import TableHeading from '@/Components/Common/TableHeading.vue';
 import SortableTableHeaderCell from '@/Components/Common/SortableTableHeaderCell.vue';
+import { canViewMembers } from '@/utils/permissions';
 import type { SortColumn, SortDirection } from '@/Components/Common/Project/ProjectTable.vue';
 
 const props = defineProps<{
@@ -38,6 +39,13 @@ function handleSort(column: SortColumn) {
         </SortableTableHeaderCell>
         <SortableTableHeaderCell column="client_name" v-bind="sortState" @sort="handleSort">
             Client
+        </SortableTableHeaderCell>
+        <SortableTableHeaderCell
+            v-if="canViewMembers()"
+            column="project_manager"
+            v-bind="sortState"
+            @sort="handleSort">
+            Project Manager
         </SortableTableHeaderCell>
         <SortableTableHeaderCell column="spent_time" v-bind="sortState" @sort="handleSort">
             Total Time

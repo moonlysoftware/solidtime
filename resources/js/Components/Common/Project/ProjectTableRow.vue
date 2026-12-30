@@ -25,7 +25,7 @@ import EstimatedTimeProgress from '@/packages/ui/src/EstimatedTimeProgress.vue';
 import UpgradeBadge from '@/packages/ui/src/UpgradeBadge.vue';
 import { formatHumanReadableDuration } from '../../../packages/ui/src/utils/time';
 import { isAllowedToPerformPremiumAction } from '@/utils/billing';
-import { canUpdateProjects, canDeleteProjects } from '@/utils/permissions';
+import { canUpdateProjects, canDeleteProjects, canViewMembers } from '@/utils/permissions';
 import type { Organization } from '@/packages/api/src';
 import {
     ContextMenu,
@@ -40,6 +40,7 @@ const { tasks } = useTasksQuery();
 
 const props = defineProps<{
     project: Project;
+    projectManagerName?: string;
     showBillableRate: boolean;
 }>();
 
@@ -113,6 +114,14 @@ const { locked: billableRatesLocked } = useBillableRatesLock();
                         {{ client?.name }}
                     </div>
                     <div v-else class="text-text-tertiary">No client</div>
+                </div>
+                <div
+                    v-if="canViewMembers()"
+                    class="whitespace-nowrap min-w-0 px-3 py-4 flex items-center text-sm text-text-primary">
+                    <div v-if="projectManagerName" class="overflow-ellipsis overflow-hidden">
+                        {{ projectManagerName }}
+                    </div>
+                    <div v-else class="text-text-tertiary">--</div>
                 </div>
                 <div
                     class="whitespace-nowrap px-3 py-4 flex items-center text-sm text-text-primary">
