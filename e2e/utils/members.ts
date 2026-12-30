@@ -107,7 +107,8 @@ export async function setupAdminUser(
     await admin.page.goto(acceptUrl);
     await admin.page.waitForURL(/dashboard/);
 
-    await admin.page.goto(PLAYWRIGHT_BASE_URL + '/dashboard');
+    // Accepting already loads the dashboard. Wait until it is rendered instead of navigating again:
+    // Firefox aborts a navigation that starts while the previous page is still booting.
     await expect(admin.page.getByTestId('dashboard_view')).toBeVisible({ timeout: 15000 });
 
     const orgSwitcherText = await admin.page
@@ -197,8 +198,8 @@ export async function setupEmployeeUser(
     await employee.page.goto(acceptUrl);
     await employee.page.waitForURL(/dashboard/);
 
-    // Navigate to dashboard explicitly and wait for it to load to ensure the correct org context.
-    await employee.page.goto(PLAYWRIGHT_BASE_URL + '/dashboard');
+    // Accepting already loads the dashboard. Wait until it is rendered instead of navigating again:
+    // Firefox aborts a navigation that starts while the previous page is still booting.
     await expect(employee.page.getByTestId('dashboard_view')).toBeVisible({ timeout: 15000 });
 
     // Verify we're on the correct organization (John's Organization).

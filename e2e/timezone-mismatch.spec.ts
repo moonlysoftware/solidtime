@@ -31,16 +31,16 @@ test('timezone mismatch modal saves the device timezone through the users API', 
                 response.request().method() === 'PUT' &&
                 response.status() === 200
         ),
+        // Saving reloads the page automatically
+        page.waitForEvent('load'),
         mismatchModal(page).getByRole('button', { name: 'Update timezone' }).click(),
     ]);
-    await expect(mismatchModal(page)).toBeHidden();
 
     const user = await getCurrentUserViaApi(ctx);
     expect(user.timezone).toBe(BROWSER_TIMEZONE);
 
     // After the automatic reload the timezones match again, so the modal stays gone.
-    await page.waitForLoadState('load');
-    await page.goto(PLAYWRIGHT_BASE_URL + '/dashboard');
+    await expect(page.getByTestId('dashboard_view')).toBeVisible();
     await expect(mismatchModal(page)).toBeHidden();
 });
 

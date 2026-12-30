@@ -14,7 +14,6 @@ async function registerNewUser(page, email, password) {
 }
 
 test('can register, logout and log back in', async ({ page }) => {
-    await page.goto(PLAYWRIGHT_BASE_URL);
     const email = `john+${Math.round(Math.random() * 10000)}@doe.com`;
     const password = 'suchagreatpassword123';
     await registerNewUser(page, email, password);
@@ -22,7 +21,6 @@ test('can register, logout and log back in', async ({ page }) => {
     await page.getByTestId('current_user_button').click();
     await page.getByText('Log Out').click();
     await page.waitForURL(PLAYWRIGHT_BASE_URL + '/login');
-    await page.goto(PLAYWRIGHT_BASE_URL + '/login');
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password').fill(password);
     await page.getByRole('button', { name: 'Log in' }).click();
@@ -30,7 +28,6 @@ test('can register, logout and log back in', async ({ page }) => {
 });
 
 test('can register and delete account', async ({ page }) => {
-    await page.goto(PLAYWRIGHT_BASE_URL);
     const email = `john+${Math.round(Math.random() * 10000)}@doe.com`;
     const password = 'suchagreatpassword123';
     await registerNewUser(page, email, password);
@@ -40,7 +37,6 @@ test('can register and delete account', async ({ page }) => {
     await page.getByPlaceholder('Password').fill(password);
     await page.getByRole('dialog').getByRole('button', { name: 'Delete Account' }).click();
     await page.waitForURL(PLAYWRIGHT_BASE_URL + '/login');
-    await page.goto(PLAYWRIGHT_BASE_URL + '/login');
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password').fill(password);
     await page.getByRole('button', { name: 'Log in' }).click();

@@ -178,7 +178,10 @@ test.describe('Calendar Settings', () => {
         const largerSlotCount = await page.locator('.fc-timegrid-slot').count();
 
         // Navigate away and back to get a clean calendar mount
+        // Firefox aborts a navigation that starts while the previous page is still booting,
+        // so wait until the time page is rendered.
         await page.goto(PLAYWRIGHT_BASE_URL + '/time');
+        await expect(page.getByTestId('time_view')).toBeVisible();
         await goToCalendar(page);
 
         // Change to 5 min scale (many more slots)
@@ -212,7 +215,10 @@ test.describe('Calendar Settings', () => {
         await page.keyboard.press('Escape');
 
         // Navigate away and back
+        // Firefox aborts a navigation that starts while the previous page is still booting,
+        // so wait until the time page is rendered.
         await page.goto(PLAYWRIGHT_BASE_URL + '/time');
+        await expect(page.getByTestId('time_view')).toBeVisible();
         await goToCalendar(page);
 
         // Verify all settings persisted

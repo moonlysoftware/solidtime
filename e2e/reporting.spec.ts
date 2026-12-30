@@ -818,10 +818,10 @@ test('test that export dropdown shows all format options', async ({ page, ctx })
 
     // Go to reporting page
     await goToReporting(page);
-    await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeVisible();
 
     // Click the export button
-    await page.getByRole('button', { name: 'Export' }).click();
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
 
     // Verify all 4 format options are visible
     await expect(page.getByRole('menuitem', { name: /Export as PDF/i })).toBeVisible();
@@ -842,10 +842,10 @@ test('test that CSV export triggers download', async ({ page, ctx }) => {
 
     // Go to reporting page
     await goToReporting(page);
-    await expect(page.getByRole('button', { name: 'Export' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeVisible();
 
     // Click export and select CSV, wait for the export API response with a download URL
-    await page.getByRole('button', { name: 'Export' }).click();
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
     const [exportResponse] = await Promise.all([
         page.waitForResponse(
             (response) =>
