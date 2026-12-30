@@ -165,7 +165,8 @@ test('test that all filters can be cleared at once', async ({ page, ctx }) => {
 
     await clearButton.click();
     await expect(clearButton).toHaveCount(0);
-    await expect(page.locator('[data-filter]')).toHaveCount(0);
+    await expect(reportingFilter(page, 'Projects')).toHaveText('Projects');
+    await expect(reportingFilter(page, 'Description')).toHaveCount(0);
     await expect(view(page).getByText('3:00:00').first()).toBeVisible();
     // The period stays
     await expect(range).toContainText('This Week');
@@ -185,22 +186,23 @@ test('test that all filters can be cleared at once', async ({ page, ctx }) => {
 
 test('test that every filter can be added to the bar', async ({ page }) => {
     await goToReporting(page);
-    await expect(page.locator('[data-filter]')).toHaveCount(0);
+    // The most common filters are always in the bar
+    await expect(page.locator('[data-filter]')).toHaveText(['Members', 'Projects', 'Clients']);
 
     // Adding a filter opens it, and removes it from the menu
-    await openReportingFilter(page, 'Members');
-    await expect(page.getByRole('option', { name: 'John Doe' })).toBeVisible();
+    await openReportingFilter(page, 'Tasks');
+    await expect(page.getByRole('option', { name: 'No Task' })).toBeVisible();
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Add filter' }).click();
-    await expect(page.getByRole('menuitem', { name: 'Tasks' })).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: 'Members' })).toHaveCount(0);
+    await expect(page.getByRole('menuitem', { name: 'Tags' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Tasks' })).toHaveCount(0);
     await page.keyboard.press('Escape');
 
     for (const [name, content] of [
         ['Teams', page.getByPlaceholder(/^Search for a Team/)],
         ['Projects', page.getByPlaceholder(/^Search for a Project/)],
         ['Project managers', page.getByPlaceholder(/^Search for a Project manager/)],
-        ['Tasks', page.getByPlaceholder(/^Search for a Task/)],
+        ['Members', page.getByPlaceholder(/^Search for a Member/)],
         ['Clients', page.getByPlaceholder(/^Search for a Client/)],
         ['Tags', page.getByPlaceholder(/^Search for a Tag/)],
         ['Description', page.getByLabel('Search in descriptions')],

@@ -105,6 +105,6 @@ test('test that employees do not see the project manager filter', async ({ emplo
     await goToReportingDetailed(employee.page);
     await employee.page.getByRole('button', { name: 'Add filter' }).click();
     const option = (name: string) => employee.page.getByRole('menuitem', { name, exact: true });
-    await expect(option('Projects')).toBeVisible();
+    await expect(option('Tasks')).toBeVisible();
     await expect(option('Project managers')).toHaveCount(0);
 });

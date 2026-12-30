@@ -42,7 +42,7 @@ import DateRangePicker from '@/packages/ui/src/Input/DateRangePicker.vue';
 import TagDropdown from '@/packages/ui/src/Tag/TagDropdown.vue';
 import { useTagsQuery } from '@/utils/useTagsQuery';
 import { useTagsStore } from '@/utils/useTags';
-import { canViewMembers, canViewMemberTeams } from '@/utils/permissions';
+import { canViewAllTimeEntries, canViewMembers, canViewMemberTeams } from '@/utils/permissions';
 import type { TagMatchType } from '@/types/reporting';
 
 type TimeEntryRoundingType = 'up' | 'down' | 'nearest';
@@ -169,13 +169,24 @@ const filterOptions = computed(() => {
     return options.filter((option) => option.available !== false);
 });
 
-// The bar only shows the filters that are used, the others are in the "Add filter" menu. A filter
+// Always in the bar. More of them do not fit on one row next to the period.
+const defaultFilters: FilterKey[] = canViewAllTimeEntries()
+    ? ['members', 'projects', 'clients']
+    : ['projects', 'clients'];
+
+// The bar also shows the filters that are used, the others are in the "Add filter" menu. A filter
 // stays when its last value is removed, so that its dropdown does not disappear while it is open.
-const shownFilters = ref(new Set<FilterKey>());
+const shownFilters = ref(new Set(defaultFilters));
 watch(
     () => filterOptions.value.filter((option) => option.active).map((option) => option.key),
     (activeKeys) => activeKeys.forEach((key) => shownFilters.value.add(key)),
     { immediate: true }
+);
+const canClearFilters = computed(
+    () =>
+        filterOptions.value.some((option) => option.active) ||
+        shownFilters.value.size > defaultFilters.length ||
+        entryType.value !== 'work'
 );
 const hiddenFilters = computed(() =>
     filterOptions.value.filter((option) => !shownFilters.value.has(option.key))
@@ -224,7 +235,7 @@ function clearFilters() {
     billable.value = null;
     entryType.value = 'work';
     roundingEnabled.value = false;
-    shownFilters.value = new Set();
+    shownFilters.value = new Set(defaultFilters);
     emit('submit');
 }
 
@@ -452,12 +463,14 @@ async function createTag(name: string) {
                     </DropdownMenuContent>
                 </DropdownMenu>
                 <Button
-                    v-if="shownFilters.size > 0 || entryType !== 'work'"
+                    v-if="canClearFilters"
                     variant="ghost"
                     size="sm"
+                    class="gap-1 px-2"
+                    aria-label="Clear filters"
                     @click="clearFilters">
                     <X class="h-4 w-4 text-text-quaternary" />
-                    <span class="text-text-secondary">Clear filters</span>
+                    <span class="text-text-secondary">Clear</span>
                 </Button>
             </div>
             <div>

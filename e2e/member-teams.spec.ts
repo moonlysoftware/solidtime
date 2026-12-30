@@ -144,6 +144,6 @@ test('test that employees do not see teams', async ({ employee }) => {
     await goToReportingDetailed(employee.page);
     await employee.page.getByRole('button', { name: 'Add filter' }).click();
     const option = (name: string) => employee.page.getByRole('menuitem', { name, exact: true });
-    await expect(option('Projects')).toBeVisible();
+    await expect(option('Tasks')).toBeVisible();
     await expect(option('Teams')).toHaveCount(0);
 });
