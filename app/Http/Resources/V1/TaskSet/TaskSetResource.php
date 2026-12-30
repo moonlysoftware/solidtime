@@ -27,11 +27,7 @@ class TaskSetResource extends BaseResource
             'name' => $this->resource->name,
             /** Whether new projects use this task set by default */
             'is_default' => $this->resource->is_default,
-            /**
-             * Tasks in the order of the task set, the estimated time is in seconds
-             *
-             * @var array<int, array{name: string, estimated_time: int|null}>
-             */
+            /** Tasks in the order of the task set, the estimated time is in seconds */
             'tasks' => $this->resource->tasks,
             /** When the task set was created */
             'created_at' => $this->formatDateTime($this->resource->created_at),
