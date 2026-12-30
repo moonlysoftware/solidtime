@@ -28,6 +28,7 @@ use LogicException;
  */
 class TimeEntryIndexExportRequest extends TimeEntryIndexRequest
 {
+    use DescriptionFilterRules;
     use MemberTeamFilterRules;
 
     /**
@@ -66,6 +67,7 @@ class TimeEntryIndexExportRequest extends TimeEntryIndexRequest
                 }),
             ],
             ...$this->memberTeamFilterRules(),
+            ...$this->descriptionFilterRules(),
             // Filter by client IDs, client IDs are OR combined
             'client_ids' => [
                 'array',

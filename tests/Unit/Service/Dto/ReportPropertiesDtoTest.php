@@ -124,4 +124,19 @@ class ReportPropertiesDtoTest extends TestCase
         $this->assertNull($dto->memberTeamIds);
         $this->assertSame(['1b0f1b32-0def-4932-8829-b68f52161987'], $dtoWithTeam->memberTeamIds?->toArray());
     }
+
+    public function test_description_contains_is_null_for_reports_persisted_before_the_filter_existed(): void
+    {
+        // Arrange
+        $properties = $this->getBaseProperties();
+        $propertiesWithText = [...$properties, 'descriptionContains' => 'meeting'];
+
+        // Act
+        $dto = $this->castFromJson($properties);
+        $dtoWithText = $this->castFromJson($propertiesWithText);
+
+        // Assert
+        $this->assertNull($dto->descriptionContains);
+        $this->assertSame('meeting', $dtoWithText->descriptionContains);
+    }
 }

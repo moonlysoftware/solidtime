@@ -32,6 +32,7 @@ use LogicException;
  */
 class TimeEntryAggregateExportRequest extends BaseFormRequest
 {
+    use DescriptionFilterRules;
     use MemberTeamFilterRules;
 
     /**
@@ -86,6 +87,7 @@ class TimeEntryAggregateExportRequest extends BaseFormRequest
                 })->uuid(),
             ],
             ...$this->memberTeamFilterRules(),
+            ...$this->descriptionFilterRules(),
 
             // Filter by user ID
             'user_id' => [

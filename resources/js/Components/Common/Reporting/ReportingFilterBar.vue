@@ -11,6 +11,7 @@ import TaskMultiselectDropdown from '@/Components/Common/Task/TaskMultiselectDro
 import ClientMultiselectDropdown from '@/Components/Common/Client/ClientMultiselectDropdown.vue';
 import MemberMultiselectDropdown from '@/Components/Common/Member/MemberMultiselectDropdown.vue';
 import ReportingMemberTeamFilter from '@/Components/Common/MemberTeam/ReportingMemberTeamFilter.vue';
+import ReportingDescriptionFilter from '@/Components/Common/Reporting/ReportingDescriptionFilter.vue';
 import ReportingFilterBadge from '@/Components/Common/Reporting/ReportingFilterBadge.vue';
 import ProjectMultiselectDropdown from '@/Components/Common/Project/ProjectMultiselectDropdown.vue';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/packages/ui/src';
@@ -26,6 +27,7 @@ type TimeEntryRoundingType = 'up' | 'down' | 'nearest';
 
 const selectedMembers = defineModel<string[]>('selectedMembers', { required: true });
 const selectedMemberTeams = defineModel<string[]>('selectedMemberTeams', { required: true });
+const descriptionContains = defineModel<string>('descriptionContains', { required: true });
 const selectedProjects = defineModel<string[]>('selectedProjects', { required: true });
 const selectedTasks = defineModel<string[]>('selectedTasks', { required: true });
 const selectedClients = defineModel<string[]>('selectedClients', { required: true });
@@ -67,7 +69,7 @@ async function createTag(name: string) {
 <template>
     <div class="py-2.5 w-full border-b border-default-background-separator">
         <MainContainer class="sm:flex space-y-4 sm:space-y-0 justify-between">
-            <div class="flex flex-wrap items-center space-y-2 sm:space-y-0 space-x-3">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <div class="text-sm font-medium">Filters</div>
                 <MemberMultiselectDropdown v-model="selectedMembers" @submit="emit('submit')">
                     <template #trigger>
@@ -147,6 +149,7 @@ async function createTag(name: string) {
                         </div>
                     </template>
                 </TagDropdown>
+                <ReportingDescriptionFilter v-model="descriptionContains" />
 
                 <Button
                     v-if="billableRatesLocked"

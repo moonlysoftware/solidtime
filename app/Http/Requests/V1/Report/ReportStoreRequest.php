@@ -77,6 +77,12 @@ class ReportStoreRequest extends BaseFormRequest
                 'string',
                 'uuid',
             ],
+            // Only time entries with this text in their description, upper and lower case are the same
+            'properties.description_contains' => [
+                'nullable',
+                'string',
+                'max:255',
+            ],
             // Filter by the members of teams, team IDs are OR combined
             'properties.member_team_ids' => [
                 'nullable',

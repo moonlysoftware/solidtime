@@ -161,6 +161,20 @@ class TimeEntryFilter
         return $this;
     }
 
+    /**
+     * Upper and lower case are the same, and the text can be a part of a word.
+     */
+    public function addDescriptionContainsFilter(?string $text): self
+    {
+        if ($text === null || $text === '') {
+            return $this;
+        }
+        // Characters with a special meaning in LIKE are searched for as plain text
+        $this->builder->where('description', 'ilike', '%'.addcslashes($text, '%_\\').'%');
+
+        return $this;
+    }
+
     public function addBillableFilter(?string $billable): self
     {
         if ($billable === null) {

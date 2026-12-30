@@ -622,6 +622,7 @@ const ReportStoreRequest = z
                 active: z.union([z.boolean(), z.null()]).optional(),
                 member_ids: z.union([z.array(z.string().uuid()), z.null()]).optional(),
                 member_team_ids: z.union([z.array(z.string().uuid()), z.null()]).optional(),
+                description_contains: z.union([z.string(), z.null()]).optional(),
                 billable: z.union([z.boolean(), z.null()]).optional(),
                 client_ids: z.union([z.array(z.string()), z.null()]).optional(),
                 project_ids: z.union([z.array(z.string()), z.null()]).optional(),
@@ -657,6 +658,7 @@ const DetailedReportResource = z
                 active: z.union([z.boolean(), z.null()]),
                 member_ids: z.union([z.array(z.string()), z.null()]),
                 member_team_ids: z.union([z.array(z.string()), z.null()]),
+                description_contains: z.union([z.string(), z.null()]),
                 billable: z.union([z.boolean(), z.null()]),
                 time_entry_type: z.union([z.enum(['work', 'break']), z.null()]),
                 client_ids: z.union([z.array(z.string()), z.null()]),
@@ -4844,6 +4846,11 @@ Users with the permission &#x60;time-entries:view:own&#x60; can only use this en
                 schema: z.array(z.string()).min(1).optional(),
             },
             {
+                name: 'description_contains',
+                type: 'Query',
+                schema: z.union([z.string(), z.null()]).optional(),
+            },
+            {
                 name: 'client_ids',
                 type: 'Query',
                 schema: z.array(z.string()).min(1).optional(),
@@ -5244,6 +5251,11 @@ If the group parameters are all set to &#x60;null&#x60; or are all missing, the 
                 schema: z.array(z.string()).min(1).optional(),
             },
             {
+                name: 'description_contains',
+                type: 'Query',
+                schema: z.union([z.string(), z.null()]).optional(),
+            },
+            {
                 name: 'project_ids',
                 type: 'Query',
                 schema: z.array(z.string()).min(1).optional(),
@@ -5455,6 +5467,11 @@ If the group parameters are all set to &#x60;null&#x60; or are all missing, the 
                 schema: z.array(z.string()).min(1).optional(),
             },
             {
+                name: 'description_contains',
+                type: 'Query',
+                schema: z.union([z.string(), z.null()]).optional(),
+            },
+            {
                 name: 'project_ids',
                 type: 'Query',
                 schema: z.array(z.string()).min(1).optional(),
@@ -5596,6 +5613,11 @@ If the group parameters are all set to &#x60;null&#x60; or are all missing, the 
                 name: 'member_team_ids',
                 type: 'Query',
                 schema: z.array(z.string()).min(1).optional(),
+            },
+            {
+                name: 'description_contains',
+                type: 'Query',
+                schema: z.union([z.string(), z.null()]).optional(),
             },
             {
                 name: 'client_ids',

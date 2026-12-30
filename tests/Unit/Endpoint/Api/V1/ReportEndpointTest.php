@@ -1024,4 +1024,36 @@ class ReportEndpointTest extends ApiEndpointTestAbstract
         $report = Report::query()->findOrFail($response->json('data.id'));
         $this->assertSame([$memberTeam->getKey()], $report->properties->memberTeamIds?->toArray());
     }
+
+    public function test_store_endpoint_stores_the_description_filter(): void
+    {
+        // Arrange
+        $data = $this->createUserWithPermission([
+            'reports:create',
+            'projects:view:all',
+            'time-entries:view:all',
+        ]);
+        Passport::actingAs($data->user);
+
+        // Act
+        $response = $this->postJson(route('api.v1.reports.store', [$data->organization->getKey()]), [
+            'name' => 'Report of a search',
+            'is_public' => false,
+            'properties' => [
+                'start' => Carbon::now()->subDays(30)->toIso8601ZuluString(),
+                'end' => Carbon::now()->toIso8601ZuluString(),
+                'group' => TimeEntryAggregationType::Project->value,
+                'sub_group' => TimeEntryAggregationType::Task->value,
+                'history_group' => TimeEntryAggregationType::Day->value,
+                'description_contains' => 'meeting',
+            ],
+        ]);
+
+        // Assert
+        $response->assertStatus(201);
+        $response->assertJsonPath('data.properties.description_contains', 'meeting');
+        /** @var Report $report */
+        $report = Report::query()->findOrFail($response->json('data.id'));
+        $this->assertSame('meeting', $report->properties->descriptionContains);
+    }
 }

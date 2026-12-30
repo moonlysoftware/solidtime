@@ -84,6 +84,7 @@ const selectedTags = ref<string[]>([]);
 const selectedProjects = ref<string[]>([]);
 const selectedMembers = ref<string[]>([]);
 const selectedMemberTeams = ref<string[]>([]);
+const descriptionContains = ref('');
 const selectedTasks = ref<string[]>([]);
 const selectedClients = ref<string[]>([]);
 const tagMatchType = ref<TagMatchType>('contains');
@@ -141,6 +142,7 @@ const filterParams = computed<AggregatedTimeEntriesQueryParams>(() => {
         member_ids: selectedMembers.value.length > 0 ? selectedMembers.value : undefined,
         member_team_ids:
             selectedMemberTeams.value.length > 0 ? selectedMemberTeams.value : undefined,
+        description_contains: descriptionContains.value || undefined,
         project_ids: selectedProjects.value.length > 0 ? selectedProjects.value : undefined,
         task_ids: selectedTasks.value.length > 0 ? selectedTasks.value : undefined,
         client_ids: selectedClients.value.length > 0 ? selectedClients.value : undefined,
@@ -469,6 +471,7 @@ const { locked: billableRatesLocked } = useBillableRatesLock();
     <ReportingFilterBar
         v-model:selected-members="selectedMembers"
         v-model:selected-member-teams="selectedMemberTeams"
+        v-model:description-contains="descriptionContains"
         v-model:selected-projects="selectedProjects"
         v-model:selected-tasks="selectedTasks"
         v-model:selected-clients="selectedClients"

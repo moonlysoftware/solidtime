@@ -46,6 +46,8 @@ class ReportPropertiesDto implements Castable
      */
     public ?Collection $memberTeamIds = null;
 
+    public ?string $descriptionContains = null;
+
     public ?bool $billable = null;
 
     /**
@@ -124,6 +126,8 @@ class ReportPropertiesDto implements Castable
                 $dto->setMemberIds($data->memberIds !== null ? (array) $data->memberIds : null);
                 // Note: memberTeamIds was added later so it is possible that the value is missing in persisted reports in the DB
                 $dto->setMemberTeamIds(isset($data->memberTeamIds) ? (array) $data->memberTeamIds : null);
+                // Note: descriptionContains was added later so it is possible that the value is missing in persisted reports in the DB
+                $dto->descriptionContains = $data->descriptionContains ?? null;
                 $dto->billable = $data->billable;
                 $dto->setClientIds($data->clientIds !== null ? (array) $data->clientIds : null);
                 $dto->setProjectIds($data->projectIds !== null ? (array) $data->projectIds : null);
@@ -161,6 +165,7 @@ class ReportPropertiesDto implements Castable
                     'active' => $value->active,
                     'memberIds' => $value->memberIds?->toArray(),
                     'memberTeamIds' => $value->memberTeamIds?->toArray(),
+                    'descriptionContains' => $value->descriptionContains,
                     'billable' => $value->billable,
                     'clientIds' => $value->clientIds?->toArray(),
                     'projectIds' => $value->projectIds?->toArray(),

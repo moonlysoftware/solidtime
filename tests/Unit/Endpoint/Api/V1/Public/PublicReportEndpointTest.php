@@ -809,4 +809,35 @@ class PublicReportEndpointTest extends ApiEndpointTestAbstract
         $this->assertSame(120, $secondsAfterJoining);
         $this->assertSame(0, $secondsAfterDeletion);
     }
+
+    public function test_show_only_contains_time_entries_with_the_text_in_the_description(): void
+    {
+        // Arrange
+        $organization = Organization::factory()->create();
+        $member = Member::factory()->forOrganization($organization)->create();
+        $reportDto = new ReportPropertiesDto;
+        $reportDto->start = Carbon::now()->subDays(2);
+        $reportDto->end = Carbon::now();
+        $reportDto->group = TimeEntryAggregationType::Project;
+        $reportDto->subGroup = TimeEntryAggregationType::Task;
+        $reportDto->historyGroup = TimeEntryAggregationTypeInterval::Day;
+        $reportDto->weekStart = Weekday::Monday;
+        $reportDto->timezone = 'UTC';
+        $reportDto->descriptionContains = 'meeting';
+        $report = Report::factory()->forOrganization($organization)->public()->create([
+            'public_until' => null,
+            'properties' => $reportDto,
+        ]);
+        foreach (['Teammeeting' => 100, 'Development' => 20] as $description => $duration) {
+            TimeEntry::factory()->forOrganization($organization)->forMember($member)
+                ->startWithDuration(Carbon::now()->subDay(), $duration)->create(['description' => $description]);
+        }
+
+        // Act
+        $response = $this->getJson(route('api.v1.public.reports.show'), ['X-Api-Key' => $report->share_secret]);
+
+        // Assert
+        $response->assertOk();
+        $this->assertSame(100, $response->json('data.seconds'));
+    }
 }
