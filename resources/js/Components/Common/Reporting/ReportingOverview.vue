@@ -66,9 +66,7 @@ import {
 import { useTableSortState } from '@/utils/useTableSortState';
 import SortableTableHeaderCell from '@/Components/Common/SortableTableHeaderCell.vue';
 import { useAggregatedTimeEntriesQuery } from '@/utils/useAggregatedTimeEntriesQuery';
-import type { TagMatchType } from '@/types/reporting';
-
-type TimeEntryRoundingType = 'up' | 'down' | 'nearest';
+import { useReportingFilters } from '@/utils/useReportingFilters';
 
 const { handleApiRequestNotifications } = useNotificationsStore();
 
@@ -80,20 +78,21 @@ const endDate = useSessionStorage<string>(
     'reporting-end-date',
     getLocalizedDayJs(getDayJsInstance()().format()).format()
 );
-const selectedTags = ref<string[]>([]);
-const selectedProjects = ref<string[]>([]);
-const selectedMembers = ref<string[]>([]);
-const selectedMemberTeams = ref<string[]>([]);
-const descriptionContains = ref('');
-const selectedTasks = ref<string[]>([]);
-const selectedClients = ref<string[]>([]);
-const tagMatchType = ref<TagMatchType>('contains');
-
-const billable = ref<'true' | 'false' | null>(null);
-const entryType = ref<'work' | 'break' | null>('work');
-const roundingEnabled = ref<boolean>(false);
-const roundingType = ref<TimeEntryRoundingType>('nearest');
-const roundingMinutes = ref<number>(15);
+const {
+    selectedTags,
+    selectedProjects,
+    selectedMembers,
+    selectedMemberTeams,
+    descriptionContains,
+    selectedTasks,
+    selectedClients,
+    tagMatchType,
+    billable,
+    entryType,
+    roundingEnabled,
+    roundingType,
+    roundingMinutes,
+} = useReportingFilters();
 
 const group = useStorage<GroupingOption>('reporting-group', 'project');
 const subGroup = useStorage<GroupingOption>('reporting-sub-group', 'task');

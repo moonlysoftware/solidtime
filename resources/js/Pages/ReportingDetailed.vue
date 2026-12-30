@@ -52,12 +52,9 @@ import { canCreateProjects, canViewAllTimeEntries } from '@/utils/permissions';
 import ReportingExportModal from '@/Components/Common/Reporting/ReportingExportModal.vue';
 import ReportingFilterBar from '@/Components/Common/Reporting/ReportingFilterBar.vue';
 import { useTimeEntriesReportQuery } from '@/utils/useTimeEntriesReportQuery';
+import { useReportingFilters } from '@/utils/useReportingFilters';
 import { useTimeEntriesMutations } from '@/utils/useTimeEntriesMutations';
 import { useOrganizationQuery } from '@/utils/useOrganizationQuery';
-import type { TagMatchType } from '@/types/reporting';
-
-// TimeEntryRoundingType is now defined in ReportingRoundingControls component
-type TimeEntryRoundingType = 'up' | 'down' | 'nearest';
 
 const startDate = useSessionStorage<string>(
     'reporting-start-date',
@@ -67,21 +64,25 @@ const endDate = useSessionStorage<string>(
     'reporting-end-date',
     getLocalizedDayJs(getDayJsInstance()().format()).format()
 );
-const selectedTags = ref<string[]>([]);
-const selectedProjects = ref<string[]>([]);
-const selectedMembers = ref<string[]>([]);
-const selectedMemberTeams = ref<string[]>([]);
-const descriptionContains = ref('');
-// A task in the overview opens this page with only its own time entries
+const {
+    selectedTags,
+    selectedProjects,
+    selectedMembers,
+    selectedMemberTeams,
+    descriptionContains,
+    selectedTasks: savedTasks,
+    selectedClients,
+    tagMatchType,
+    billable,
+    entryType,
+    roundingEnabled,
+    roundingType,
+    roundingMinutes,
+} = useReportingFilters();
+// A task in the overview opens this page with only its own time entries. The task is not saved, so
+// that the overview keeps its own selection.
 const initialTask = new URLSearchParams(window.location.search).get('task');
-const selectedTasks = ref<string[]>(initialTask ? [initialTask] : []);
-const selectedClients = ref<string[]>([]);
-const tagMatchType = ref<TagMatchType>('contains');
-const billable = ref<'true' | 'false' | null>(null);
-const entryType = ref<'work' | 'break' | null>('work');
-const roundingEnabled = ref<boolean>(false);
-const roundingType = ref<TimeEntryRoundingType>('nearest');
-const roundingMinutes = ref<number>(15);
+const selectedTasks = initialTask ? ref([initialTask]) : savedTasks;
 
 const { members } = useMembersQuery();
 const { organization } = useOrganizationQuery(getCurrentOrganizationId()!);
