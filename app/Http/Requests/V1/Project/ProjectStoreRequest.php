@@ -8,6 +8,7 @@ use App\Http\Requests\V1\BaseFormRequest;
 use App\Models\Client;
 use App\Models\Organization;
 use App\Models\Project;
+use App\Models\TaskSet;
 use App\Rules\ColorRule;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Eloquent\Builder;
@@ -84,6 +85,14 @@ class ProjectStoreRequest extends BaseFormRequest
             // Whether the project is public
             'is_public' => [
                 'boolean',
+            ],
+            // ID of the task set with the tasks that are added to the project
+            'task_set_id' => [
+                'nullable',
+                ExistsEloquent::make(TaskSet::class, null, function (Builder $builder): Builder {
+                    /** @var Builder<TaskSet> $builder */
+                    return $builder->whereBelongsTo($this->organization, 'organization');
+                })->uuid(),
             ],
         ];
     }

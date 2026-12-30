@@ -73,6 +73,10 @@ export type MemberTeam = ZodiosResponseByAlias<SolidTimeApi, 'getMemberTeams'>['
 export type CreateMemberTeamBody = ZodiosBodyByAlias<SolidTimeApi, 'createMemberTeam'>;
 export type UpdateMemberTeamBody = ZodiosBodyByAlias<SolidTimeApi, 'updateMemberTeam'>;
 
+export type TaskSet = ZodiosResponseByAlias<SolidTimeApi, 'getTaskSets'>['data'][0];
+export type CreateTaskSetBody = ZodiosBodyByAlias<SolidTimeApi, 'createTaskSet'>;
+export type UpdateTaskSetBody = ZodiosBodyByAlias<SolidTimeApi, 'updateTaskSet'>;
+
 export type ImportType = ZodiosResponseByAlias<SolidTimeApi, 'getImporters'>['data'][0];
 export type Import = ZodiosResponseByAlias<SolidTimeApi, 'getImport'>['data'];
 export type ImportReport = NonNullable<Import['report']>;

@@ -16,6 +16,7 @@ import {
 
 import { Link } from '@inertiajs/vue3';
 import TaskCreateModal from '@/Components/Common/Task/TaskCreateModal.vue';
+import AddTaskSetButton from '@/Components/Common/Task/AddTaskSetButton.vue';
 import TaskTable from '@/Components/Common/Task/TaskTable.vue';
 import type { SortColumn } from '@/Components/Common/Task/TaskTable.vue';
 import CardTitle from '@/packages/ui/src/CardTitle.vue';
@@ -192,6 +193,7 @@ const billableRatesLocked = computed(() => !canUseBillableRates());
                             :sort-direction="tableState.sortDirection"
                             @sort="handleSort"></TaskTable>
                     </Card>
+                    <AddTaskSetButton class="mt-3" :project-id="projectId"></AddTaskSetButton>
                 </div>
                 <div v-if="canViewProjectMembers()">
                     <CardTitle title="Project Members" :icon="UserGroupIcon">

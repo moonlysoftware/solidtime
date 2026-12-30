@@ -13,9 +13,12 @@ use App\Http\Resources\V1\Project\ProjectResource;
 use App\Models\Organization;
 use App\Models\Project;
 use App\Models\ProjectMember;
+use App\Models\Task;
+use App\Models\TaskSet;
 use App\Models\TimeEntry;
 use App\Service\BillableRateService;
 use App\Service\ProjectBillableRateHistoryService;
+use App\Service\TaskSetService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -95,9 +98,17 @@ class ProjectController extends Controller
      *
      * @operationId createProject
      */
-    public function store(Organization $organization, ProjectStoreRequest $request): JsonResource
+    public function store(Organization $organization, ProjectStoreRequest $request, TaskSetService $taskSetService): JsonResource
     {
         $this->checkPermission($organization, 'projects:create');
+        $taskSet = null;
+        if ($request->input('task_set_id') !== null) {
+            $this->checkPermission($organization, 'tasks:create:all');
+            $taskSet = TaskSet::query()
+                ->whereBelongsTo($organization, 'organization')
+                ->where('id', $request->input('task_set_id'))
+                ->firstOrFail();
+        }
         $canUseBillableRates = $this->canUseBillableRates($organization);
         $project = new Project;
         $project->name = $request->input('name');
@@ -111,7 +122,12 @@ class ProjectController extends Controller
             $project->estimated_time = $request->getEstimatedTime();
         }
         $project->organization()->associate($organization);
-        $project->save();
+        DB::transaction(function () use ($project, $taskSet, $taskSetService): void {
+            $project->save();
+            if ($taskSet !== null) {
+                $taskSetService->addToProject($taskSet, $project);
+            }
+        });
 
         return new ProjectResource($project, true);
     }
@@ -176,6 +192,9 @@ class ProjectController extends Controller
     /**
      * Delete project
      *
+     * Also deletes the tasks of the project, if the user is allowed to delete tasks.
+     * A project with time entries can not be deleted.
+     *
      * @throws AuthorizationException|EntityStillInUseApiException
      *
      * @operationId deleteProject
@@ -184,7 +203,7 @@ class ProjectController extends Controller
     {
         $this->checkPermission($organization, 'projects:delete', $project);
 
-        if ($project->tasks()->exists()) {
+        if (! $this->hasPermission($organization, 'tasks:delete:all') && $project->tasks()->exists()) {
             throw new EntityStillInUseApiException('project', 'task');
         }
         if ($project->timeEntries()->exists()) {
@@ -194,6 +213,9 @@ class ProjectController extends Controller
         DB::transaction(function () use (&$project): void {
             $project->members->each(function (ProjectMember $member): void {
                 $member->delete();
+            });
+            $project->tasks->each(function (Task $task): void {
+                $task->delete();
             });
 
             $project->delete();

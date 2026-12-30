@@ -14,6 +14,7 @@ import {
 import { Check, Plus } from '@lucide/vue';
 import type { CreateClientBody, CreateProjectBody, Project } from '@/packages/api/src';
 import ProjectCreateModal from '@/packages/ui/src/Project/ProjectCreateModal.vue';
+import ProjectTaskSetField from '@/Components/Common/Project/ProjectTaskSetField.vue';
 import { useProjectsStore } from '@/utils/useProjects';
 import { useClientsStore } from '@/utils/useClients';
 import { useClientsQuery } from '@/utils/useClientsQuery';
@@ -178,7 +179,11 @@ function updateValue(project: Project) {
         :clients="activeClients"
         :currency="getOrganizationCurrencyString()"
         :organization-billable-rate="organization?.billable_rate ?? null"
-        :enable-estimated-time="isAllowedToPerformPremiumAction()" />
+        :enable-estimated-time="isAllowedToPerformPremiumAction()">
+        <template #fields="{ project: newProject }">
+            <ProjectTaskSetField v-model="newProject.task_set_id" />
+        </template>
+    </ProjectCreateModal>
 </template>
 
 <style scoped></style>
