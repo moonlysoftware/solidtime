@@ -34,6 +34,7 @@ import MemberInviteModal from '@/Components/Common/Member/MemberInviteModal.vue'
 import TimeEntryCreateModal from '@/packages/ui/src/TimeEntry/TimeEntryCreateModal.vue';
 
 // Import dropdowns for active timer selectors
+import ProjectManagerField from '@/Components/Common/Project/ProjectManagerField.vue';
 import TimeTrackerProjectTaskDropdown from '@/packages/ui/src/TimeTracker/TimeTrackerProjectTaskDropdown.vue';
 import TagDropdown from '@/packages/ui/src/Tag/TagDropdown.vue';
 
@@ -179,7 +180,11 @@ const firstProjectId = computed(() => projects.value[0]?.id ?? '');
         :clients="activeClients"
         :currency="getOrganizationCurrencyString()"
         :organization-billable-rate="organization?.billable_rate ?? null"
-        :enable-estimated-time="isAllowedToPerformPremiumAction()" />
+        :enable-estimated-time="isAllowedToPerformPremiumAction()">
+        <template #fields="{ project }">
+            <ProjectManagerField v-model="project.project_manager_id" />
+        </template>
+    </ProjectCreateModal>
 
     <!-- Client Create Modal -->
     <ClientCreateModal v-model:show="showCreateClientModal" />

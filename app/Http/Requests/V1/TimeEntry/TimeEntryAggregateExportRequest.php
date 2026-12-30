@@ -34,6 +34,7 @@ class TimeEntryAggregateExportRequest extends BaseFormRequest
 {
     use DescriptionFilterRules;
     use MemberTeamFilterRules;
+    use ProjectManagerFilterRules;
 
     /**
      * Get the validation rules that apply to the request.
@@ -87,6 +88,7 @@ class TimeEntryAggregateExportRequest extends BaseFormRequest
                 })->uuid(),
             ],
             ...$this->memberTeamFilterRules(),
+            ...$this->projectManagerFilterRules(),
             ...$this->descriptionFilterRules(),
 
             // Filter by user ID

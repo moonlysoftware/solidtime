@@ -25,6 +25,7 @@ use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
  * @property string $color
  * @property string $organization_id
  * @property string $client_id
+ * @property string|null $project_manager_id
  * @property int|null $billable_rate
  * @property bool $is_public
  * @property bool $is_billable
@@ -36,6 +37,7 @@ use OwenIt\Auditing\Contracts\Auditable as AuditableContract;
  * @property Carbon|null $updated_at
  * @property-read Organization $organization
  * @property-read Client|null $client
+ * @property-read Member|null $projectManager
  * @property-read Collection<int, Task> $tasks
  * @property-read Collection<int, ProjectMember> $members
  * @property-read Collection<int, ProjectBillableRateHistory> $billableRateHistories
@@ -151,6 +153,14 @@ class Project extends Model implements AuditableContract
     public function client(): BelongsTo
     {
         return $this->belongsTo(Client::class, 'client_id');
+    }
+
+    /**
+     * @return BelongsTo<Member, $this>
+     */
+    public function projectManager(): BelongsTo
+    {
+        return $this->belongsTo(Member::class, 'project_manager_id');
     }
 
     /**

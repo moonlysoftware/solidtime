@@ -438,6 +438,7 @@ const ProjectResource = z
         name: z.string(),
         color: z.string(),
         client_id: z.union([z.string(), z.null()]),
+        project_manager_id: z.union([z.string(), z.null()]),
         is_archived: z.boolean(),
         billable_rate: z.union([z.number(), z.null()]),
         old_billable_rates: z.array(
@@ -461,6 +462,7 @@ const ProjectStoreRequest = z
         is_billable: z.boolean(),
         billable_rate: z.union([z.number(), z.null()]).optional(),
         client_id: z.union([z.string(), z.null()]).optional(),
+        project_manager_id: z.union([z.string(), z.null()]).optional(),
         estimated_time: z.union([z.number(), z.null()]).optional(),
         is_public: z.boolean().optional(),
     })
@@ -473,6 +475,7 @@ const ProjectUpdateRequest = z
         is_archived: z.boolean().optional(),
         is_public: z.boolean().optional(),
         client_id: z.union([z.string(), z.null()]).optional(),
+        project_manager_id: z.union([z.string(), z.null()]).optional(),
         billable_rate: z.union([z.number(), z.null()]).optional(),
         billable_rate_from: z.union([z.string(), z.null()]).optional(),
         estimated_time: z.union([z.number(), z.null()]).optional(),
@@ -622,6 +625,7 @@ const ReportStoreRequest = z
                 active: z.union([z.boolean(), z.null()]).optional(),
                 member_ids: z.union([z.array(z.string().uuid()), z.null()]).optional(),
                 member_team_ids: z.union([z.array(z.string().uuid()), z.null()]).optional(),
+                project_manager_ids: z.union([z.array(z.string().uuid()), z.null()]).optional(),
                 description_contains: z.union([z.string(), z.null()]).optional(),
                 billable: z.union([z.boolean(), z.null()]).optional(),
                 client_ids: z.union([z.array(z.string()), z.null()]).optional(),
@@ -658,6 +662,7 @@ const DetailedReportResource = z
                 active: z.union([z.boolean(), z.null()]),
                 member_ids: z.union([z.array(z.string()), z.null()]),
                 member_team_ids: z.union([z.array(z.string()), z.null()]),
+                project_manager_ids: z.union([z.array(z.string()), z.null()]),
                 description_contains: z.union([z.string(), z.null()]),
                 billable: z.union([z.boolean(), z.null()]),
                 time_entry_type: z.union([z.enum(['work', 'break']), z.null()]),
@@ -4846,6 +4851,11 @@ Users with the permission &#x60;time-entries:view:own&#x60; can only use this en
                 schema: z.array(z.string()).min(1).optional(),
             },
             {
+                name: 'project_manager_ids',
+                type: 'Query',
+                schema: z.array(z.string()).min(1).optional(),
+            },
+            {
                 name: 'description_contains',
                 type: 'Query',
                 schema: z.union([z.string(), z.null()]).optional(),
@@ -5251,6 +5261,11 @@ If the group parameters are all set to &#x60;null&#x60; or are all missing, the 
                 schema: z.array(z.string()).min(1).optional(),
             },
             {
+                name: 'project_manager_ids',
+                type: 'Query',
+                schema: z.array(z.string()).min(1).optional(),
+            },
+            {
                 name: 'description_contains',
                 type: 'Query',
                 schema: z.union([z.string(), z.null()]).optional(),
@@ -5467,6 +5482,11 @@ If the group parameters are all set to &#x60;null&#x60; or are all missing, the 
                 schema: z.array(z.string()).min(1).optional(),
             },
             {
+                name: 'project_manager_ids',
+                type: 'Query',
+                schema: z.array(z.string()).min(1).optional(),
+            },
+            {
                 name: 'description_contains',
                 type: 'Query',
                 schema: z.union([z.string(), z.null()]).optional(),
@@ -5611,6 +5631,11 @@ If the group parameters are all set to &#x60;null&#x60; or are all missing, the 
             },
             {
                 name: 'member_team_ids',
+                type: 'Query',
+                schema: z.array(z.string()).min(1).optional(),
+            },
+            {
+                name: 'project_manager_ids',
                 type: 'Query',
                 schema: z.array(z.string()).min(1).optional(),
             },

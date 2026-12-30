@@ -39,6 +39,8 @@ class ProjectResource extends BaseResource
             'color' => $this->resource->color,
             /** @var string|null $client_id ID of client */
             'client_id' => $this->resource->client_id,
+            /** ID of the member that manages the project */
+            'project_manager_id' => $this->resource->project_manager_id,
             /** Whether the client is archived */
             'is_archived' => $this->resource->is_archived,
             /** Billable rate in cents per hour */

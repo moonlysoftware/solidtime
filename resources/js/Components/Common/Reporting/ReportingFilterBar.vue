@@ -14,6 +14,7 @@ import ReportingMemberTeamFilter from '@/Components/Common/MemberTeam/ReportingM
 import ReportingDescriptionFilter from '@/Components/Common/Reporting/ReportingDescriptionFilter.vue';
 import ReportingFilterBadge from '@/Components/Common/Reporting/ReportingFilterBadge.vue';
 import ProjectMultiselectDropdown from '@/Components/Common/Project/ProjectMultiselectDropdown.vue';
+import ReportingProjectManagerFilter from '@/Components/Common/Project/ReportingProjectManagerFilter.vue';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/packages/ui/src';
 import { Button } from '@/packages/ui/src/Buttons';
 import MainContainer from '@/packages/ui/src/MainContainer.vue';
@@ -29,6 +30,9 @@ const selectedMembers = defineModel<string[]>('selectedMembers', { required: tru
 const selectedMemberTeams = defineModel<string[]>('selectedMemberTeams', { required: true });
 const descriptionContains = defineModel<string>('descriptionContains', { required: true });
 const selectedProjects = defineModel<string[]>('selectedProjects', { required: true });
+const selectedProjectManagers = defineModel<string[]>('selectedProjectManagers', {
+    required: true,
+});
 const selectedTasks = defineModel<string[]>('selectedTasks', { required: true });
 const selectedClients = defineModel<string[]>('selectedClients', { required: true });
 const selectedTags = defineModel<string[]>('selectedTags', { required: true });
@@ -90,6 +94,9 @@ async function createTag(name: string) {
                             :icon="FolderIcon" />
                     </template>
                 </ProjectMultiselectDropdown>
+                <ReportingProjectManagerFilter
+                    v-model="selectedProjectManagers"
+                    @submit="emit('submit')" />
                 <TaskMultiselectDropdown v-model="selectedTasks" @submit="emit('submit')">
                     <template #trigger>
                         <ReportingFilterBadge

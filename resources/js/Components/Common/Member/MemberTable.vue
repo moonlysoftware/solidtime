@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import MemberTableHeading from '@/Components/Common/Member/MemberTableHeading.vue';
 import MemberTableRow from '@/Components/Common/Member/MemberTableRow.vue';
+import { computed } from 'vue';
 import { useMembersQuery } from '@/utils/useMembersQuery';
 import type { Member } from '@/packages/api/src';
 import {
@@ -13,6 +14,8 @@ export type SortColumn = 'name' | 'email' | 'role' | 'billable_rate' | 'status';
 export type { SortDirection } from '@/utils/useSortableTable';
 
 const props = defineProps<{
+    // Members without an account: imported, or deactivated
+    archived: boolean;
     sortColumn: SortColumn;
     sortDirection: SortDirection;
 }>();
@@ -22,6 +25,9 @@ const emit = defineEmits<{
 }>();
 
 const { members } = useMembersQuery();
+const shownMembers = computed(() =>
+    members.value.filter((member) => member.is_placeholder === props.archived)
+);
 
 const roleOrder: Record<string, number> = {
     owner: 0,
@@ -63,7 +69,7 @@ const {
     descFirstColumns,
     nextDirection,
 } = useSortableTable({
-    data: () => members.value,
+    data: () => shownMembers.value,
     columns: () => columns,
     sortColumn: () => props.sortColumn,
     sortDirection: () => props.sortDirection,
@@ -87,6 +93,11 @@ function handleSort(column: SortColumn) {
                     :sort-direction="props.sortDirection"
                     :desc-first-columns="descFirstColumns"
                     @sort="handleSort"></MemberTableHeading>
+                <div
+                    v-if="props.archived && shownMembers.length === 0"
+                    class="col-span-full py-24 text-center text-sm">
+                    No archived members
+                </div>
                 <template v-for="member in sortedMembers" :key="member.id">
                     <MemberTableRow :member="member"></MemberTableRow>
                 </template>

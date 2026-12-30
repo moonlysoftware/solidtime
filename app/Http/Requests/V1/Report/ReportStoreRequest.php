@@ -127,6 +127,15 @@ class ReportStoreRequest extends BaseFormRequest
                     }
                 },
             ],
+            // Filter by the project managers of the projects, member IDs are OR combined
+            'properties.project_manager_ids' => [
+                'nullable',
+                'array',
+            ],
+            'properties.project_manager_ids.*' => [
+                'string',
+                'uuid',
+            ],
             // Filter by tag IDs, tag IDs are OR combined
             'properties.tag_ids' => [
                 'nullable',

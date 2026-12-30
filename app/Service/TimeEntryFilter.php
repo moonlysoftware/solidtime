@@ -162,6 +162,24 @@ class TimeEntryFilter
     }
 
     /**
+     * Uses the current project manager of the project, also for older time entries.
+     *
+     * @param  array<string>|null  $projectManagerIds
+     */
+    public function addProjectManagerIdsFilter(?array $projectManagerIds): self
+    {
+        // An empty selection is no constraint, the same as null
+        if ($projectManagerIds === null || count($projectManagerIds) === 0) {
+            return $this;
+        }
+        $this->builder->whereIn('project_id', DB::table('projects')
+            ->select('id')
+            ->whereIn('project_manager_id', $projectManagerIds));
+
+        return $this;
+    }
+
+    /**
      * Upper and lower case are the same, and the text can be a part of a word.
      */
     public function addDescriptionContainsFilter(?string $text): self

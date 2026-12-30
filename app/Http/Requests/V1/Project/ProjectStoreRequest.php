@@ -20,6 +20,8 @@ use Korridor\LaravelModelValidationRules\Rules\UniqueEloquent;
  */
 class ProjectStoreRequest extends BaseFormRequest
 {
+    use ProjectManagerRules;
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -71,6 +73,7 @@ class ProjectStoreRequest extends BaseFormRequest
                     return $builder->whereBelongsTo($this->organization, 'organization');
                 })->uuid(),
             ],
+            ...$this->projectManagerRules(),
             // Estimated time in seconds
             'estimated_time' => [
                 'nullable',

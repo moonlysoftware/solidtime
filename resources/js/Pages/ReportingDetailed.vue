@@ -71,6 +71,7 @@ const selectedTags = ref<string[]>([]);
 const selectedProjects = ref<string[]>([]);
 const selectedMembers = ref<string[]>([]);
 const selectedMemberTeams = ref<string[]>([]);
+const selectedProjectManagers = ref<string[]>([]);
 const descriptionContains = ref('');
 // A task in the overview opens this page with only its own time entries
 const initialTask = new URLSearchParams(window.location.search).get('task');
@@ -111,6 +112,8 @@ function getFilterAttributes() {
         member_ids: selectedMembers.value.length > 0 ? selectedMembers.value : undefined,
         member_team_ids:
             selectedMemberTeams.value.length > 0 ? selectedMemberTeams.value : undefined,
+        project_manager_ids:
+            selectedProjectManagers.value.length > 0 ? selectedProjectManagers.value : undefined,
         description_contains: descriptionContains.value || undefined,
         project_ids: selectedProjects.value.length > 0 ? selectedProjects.value : undefined,
         task_ids: selectedTasks.value.length > 0 ? selectedTasks.value : undefined,
@@ -335,6 +338,7 @@ async function downloadExport(format: ExportFormat) {
         <ReportingFilterBar
             v-model:selected-members="selectedMembers"
             v-model:selected-member-teams="selectedMemberTeams"
+            v-model:selected-project-managers="selectedProjectManagers"
             v-model:description-contains="descriptionContains"
             v-model:selected-projects="selectedProjects"
             v-model:selected-tasks="selectedTasks"

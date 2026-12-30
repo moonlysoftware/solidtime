@@ -122,6 +122,7 @@ class ReportPropertiesDtoTest extends TestCase
 
         // Assert
         $this->assertNull($dto->memberTeamIds);
+        $this->assertNull($dto->projectManagerIds);
         $this->assertSame(['1b0f1b32-0def-4932-8829-b68f52161987'], $dtoWithTeam->memberTeamIds?->toArray());
     }
 

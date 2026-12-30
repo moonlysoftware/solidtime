@@ -22,6 +22,8 @@ use Korridor\LaravelModelValidationRules\Rules\UniqueEloquent;
  */
 class ProjectUpdateRequest extends BaseFormRequest
 {
+    use ProjectManagerRules;
+
     /**
      * Get the validation rules that apply to the request.
      *
@@ -81,6 +83,7 @@ class ProjectUpdateRequest extends BaseFormRequest
                 'string',
                 'date_format:Y-m-d',
             ],
+            ...$this->projectManagerRules(),
             // Estimated time in seconds
             'estimated_time' => [
                 'nullable',

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
-import { UserGroupIcon, CheckCircleIcon, GlobeAltIcon } from '@heroicons/vue/16/solid';
+import { UserGroupIcon, UserIcon, GlobeAltIcon } from '@heroicons/vue/16/solid';
 import ListFilterIcon from '@/packages/ui/src/Icons/ListFilterIcon.vue';
 import {
     DropdownMenu,
@@ -15,12 +15,14 @@ import {
 } from '@/packages/ui/src';
 import { Button } from '@/packages/ui/src';
 import type { Client } from '@/packages/api/src';
+import ProjectManagerFilterOptions from '@/Components/Common/Project/ProjectManagerFilterOptions.vue';
+import { canViewMembers } from '@/utils/permissions';
 import { NO_CLIENT_ID } from './constants';
 
 export interface ProjectFilters {
-    status: 'active' | 'archived' | 'all';
     visibility: 'public' | 'private' | 'all';
     clientIds: string[];
+    projectManagerIds: string[];
 }
 
 const props = defineProps<{
@@ -32,25 +34,12 @@ const emit = defineEmits<{
     'update:filters': [filters: ProjectFilters];
 }>();
 
-const statusOptions = [
-    { id: 'active' as const, name: 'Active' },
-    { id: 'archived' as const, name: 'Archived' },
-];
-
 const visibilityOptions = [
     { id: 'public' as const, name: 'Public' },
     { id: 'private' as const, name: 'Private' },
 ];
 
 const open = ref(false);
-
-function updateStatus(status: 'active' | 'archived' | 'all') {
-    emit('update:filters', {
-        ...props.filters,
-        status,
-    });
-    open.value = false;
-}
 
 function updateVisibility(visibility: 'public' | 'private' | 'all') {
     emit('update:filters', {
@@ -96,25 +85,6 @@ function toggleNoClient() {
             </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" class="w-56">
-            <!-- Status Filter -->
-            <DropdownMenuSub>
-                <DropdownMenuSubTrigger class="gap-2">
-                    <CheckCircleIcon class="h-4 w-4 text-icon-default" />
-                    <span>Status</span>
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
-                    <DropdownMenuItem
-                        v-for="option in statusOptions"
-                        :key="option.id"
-                        :class="[
-                            filters.status === option.id && 'bg-accent text-accent-foreground',
-                        ]"
-                        @click="updateStatus(option.id)">
-                        {{ option.name }}
-                    </DropdownMenuItem>
-                </DropdownMenuSubContent>
-            </DropdownMenuSub>
-
             <!-- Visibility Filter -->
             <DropdownMenuSub>
                 <DropdownMenuSubTrigger class="gap-2">
@@ -131,6 +101,21 @@ function toggleNoClient() {
                         @click="updateVisibility(option.id)">
                         {{ option.name }}
                     </DropdownMenuItem>
+                </DropdownMenuSubContent>
+            </DropdownMenuSub>
+
+            <!-- Project Manager Filter -->
+            <DropdownMenuSub v-if="canViewMembers()">
+                <DropdownMenuSubTrigger class="gap-2">
+                    <UserIcon class="h-4 w-4 text-icon-default" />
+                    <span>Project manager</span>
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent class="max-h-[300px] overflow-y-auto">
+                    <ProjectManagerFilterOptions
+                        :model-value="filters.projectManagerIds"
+                        @update:model-value="
+                            emit('update:filters', { ...filters, projectManagerIds: $event })
+                        " />
                 </DropdownMenuSubContent>
             </DropdownMenuSub>
 

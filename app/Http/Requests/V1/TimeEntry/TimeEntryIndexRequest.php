@@ -29,6 +29,7 @@ class TimeEntryIndexRequest extends BaseFormRequest
 {
     use DescriptionFilterRules;
     use MemberTeamFilterRules;
+    use ProjectManagerFilterRules;
 
     /**
      * Get the validation rules that apply to the request.
@@ -59,6 +60,7 @@ class TimeEntryIndexRequest extends BaseFormRequest
                 })->uuid(),
             ],
             ...$this->memberTeamFilterRules(),
+            ...$this->projectManagerFilterRules(),
             ...$this->descriptionFilterRules(),
             // Filter by client IDs, client IDs are OR combined
             'client_ids' => [

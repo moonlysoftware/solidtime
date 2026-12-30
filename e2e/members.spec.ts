@@ -20,6 +20,12 @@ async function goToMembersPage(page: Page) {
     await page.goto(PLAYWRIGHT_BASE_URL + '/members');
 }
 
+// Members without an account are on the Archived tab
+async function goToArchivedMembers(page: Page) {
+    await goToMembersPage(page);
+    await page.getByRole('tab', { name: 'Archived' }).click();
+}
+
 async function openInviteMemberModal(page: Page) {
     await Promise.all([
         page.getByRole('button', { name: 'Invite Member' }).click(),
@@ -122,7 +128,7 @@ test('test that switching member billable rate from custom back to default rate 
     expect(member).toBeDefined();
     await updateMemberBillableRateViaApi(ctx, member!.id, 25000);
 
-    await goToMembersPage(page);
+    await goToArchivedMembers(page);
     const memberRow = page.getByRole('row').filter({ hasText: 'CustomToDefault Member' });
     await expect(memberRow).toBeVisible();
 
@@ -202,7 +208,7 @@ test('test that cancelling the billable rate confirmation dialog does not update
     expect(member).toBeDefined();
     await updateMemberBillableRateViaApi(ctx, member!.id, 10000);
 
-    await goToMembersPage(page);
+    await goToArchivedMembers(page);
     const memberRow = page.getByRole('row').filter({ hasText: 'CancelConfirm Member' });
     await expect(memberRow).toBeVisible();
 
@@ -245,7 +251,7 @@ test('test that changing role of placeholder member is rejected', async ({ page,
     await createPlaceholderMemberViaImportApi(ctx, placeholderName);
 
     // Go to members page and verify placeholder exists with role "Placeholder"
-    await goToMembersPage(page);
+    await goToArchivedMembers(page);
     const memberRow = page.getByRole('row').filter({ hasText: placeholderName });
     await expect(memberRow).toBeVisible();
     await expect(memberRow.getByText('Placeholder', { exact: true })).toBeVisible();
@@ -332,7 +338,7 @@ test('test that merging a placeholder member works', async ({ page, ctx }) => {
     await createPlaceholderMemberViaImportApi(ctx, placeholderName);
 
     // Go to members page
-    await goToMembersPage(page);
+    await goToArchivedMembers(page);
     await expect(page.getByText(placeholderName)).toBeVisible();
 
     // Find the placeholder member row and open actions menu
@@ -378,7 +384,7 @@ test('test that deleting a placeholder member works', async ({ page, ctx }) => {
     await createPlaceholderMemberViaImportApi(ctx, placeholderName);
 
     // Go to members page
-    await goToMembersPage(page);
+    await goToArchivedMembers(page);
     const memberRow = page.getByRole('row').filter({ hasText: placeholderName });
     await expect(memberRow).toBeVisible();
 
@@ -426,7 +432,7 @@ test('test that member delete modal can be cancelled', async ({ page, ctx }) => 
     await createPlaceholderMemberViaImportApi(ctx, placeholderName);
 
     // Go to members page
-    await goToMembersPage(page);
+    await goToArchivedMembers(page);
     const memberRow = page.getByRole('row').filter({ hasText: placeholderName });
     await expect(memberRow).toBeVisible();
 
@@ -506,7 +512,7 @@ test('test that member context menu edit updates the member billable rate', asyn
 }) => {
     const memberName = 'CtxEditMember ' + Math.floor(1 + Math.random() * 10000);
     await createPlaceholderMemberViaImportApi(ctx, memberName);
-    await goToMembersPage(page);
+    await goToArchivedMembers(page);
 
     const row = page.getByRole('row').filter({ hasText: memberName }).first();
     await expect(row).toBeVisible();
@@ -546,7 +552,7 @@ test('test that member context menu edit updates the member billable rate', asyn
 test('test that member context menu merge merges the member', async ({ page, ctx }) => {
     const memberName = 'CtxMergeMember ' + Math.floor(1 + Math.random() * 10000);
     await createPlaceholderMemberViaImportApi(ctx, memberName);
-    await goToMembersPage(page);
+    await goToArchivedMembers(page);
 
     const row = page.getByRole('row').filter({ hasText: memberName }).first();
     await expect(row).toBeVisible();
@@ -611,15 +617,17 @@ test('test that member context menu deactivate deactivates the member', async ({
         ),
     ]);
 
-    // Verify dialog closed and member role changed to Placeholder
+    // Verify dialog closed and member moved to the Archived tab with role Placeholder
     await expect(page.getByRole('dialog')).not.toBeVisible();
+    await expect(row).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Archived' }).click();
     await expect(row.getByText('Placeholder', { exact: true })).toBeVisible();
 });
 
 test('test that member context menu delete deletes the member', async ({ page, ctx }) => {
     const memberName = 'CtxDeleteMember ' + Math.floor(1 + Math.random() * 10000);
     await createPlaceholderMemberViaImportApi(ctx, memberName);
-    await goToMembersPage(page);
+    await goToArchivedMembers(page);
 
     const row = page.getByRole('row').filter({ hasText: memberName }).first();
     await expect(row).toBeVisible();
@@ -780,21 +788,22 @@ test('test that accepted invitation disappears from invitations tab', async ({ p
 // =============================================
 
 test('test that sorting members by name, role, and status works', async ({ page, ctx }) => {
-    // Create two placeholder members with names that sort predictably around "John Doe".
+    // Create two placeholder members, they have the same role and status.
     // Seeded alphabetically a second apart: created_at only has second precision and
     // same-second rows fall back to a random UUID order. The spacing is what makes the
-    // API order (created_at desc: ZZZ, AAA, John) deterministic, so the tie-break
+    // API order (created_at desc: ZZZ, AAA) deterministic, so the tie-break
     // assertions below are testing the tie-break rather than a coin flip.
     await createPlaceholderMemberViaImportApi(ctx, 'AAA SortFirst');
     await page.waitForTimeout(1100);
     await createPlaceholderMemberViaImportApi(ctx, 'ZZZ SortLast');
 
-    await goToMembersPage(page);
+    await goToArchivedMembers(page);
     await clearTableState(page, 'member-table-state');
     await page.reload();
+    await page.getByRole('tab', { name: 'Archived' }).click();
 
     const table = page.getByTestId('member_table');
-    await expect(table).toBeVisible();
+    await expect(table.getByText('ZZZ SortLast')).toBeVisible();
 
     // -- Name sorting (default is already name asc after clearing state) --
     const nameHeader = table.getByText('Name').first();
@@ -807,34 +816,46 @@ test('test that sorting members by name, role, and status works', async ({ page,
 
     // -- Role sorting --
     const roleHeader = table.getByText('Role').first();
-    await roleHeader.click(); // asc: Owner(0) < Placeholder(4)
+    await roleHeader.click(); // asc, the same role is ordered by name
     names = await getTableRowNames(table);
-    const ownerIdx = names.indexOf('John Doe');
-    const placeholderIdx = names.indexOf('AAA SortFirst');
-    expect(ownerIdx).toBeLessThan(placeholderIdx);
     expect(names.indexOf('AAA SortFirst')).toBeLessThan(names.indexOf('ZZZ SortLast'));
 
-    await roleHeader.click(); // desc: Placeholder first
+    await roleHeader.click(); // desc, still ordered by name
     names = await getTableRowNames(table);
-    expect(names.indexOf('AAA SortFirst')).toBeLessThan(names.indexOf('John Doe'));
     expect(names.indexOf('AAA SortFirst')).toBeLessThan(names.indexOf('ZZZ SortLast'));
 
     // -- Status sorting --
     const statusHeader = table.getByText('Status').first();
-    await statusHeader.click(); // asc: Active(0) < Inactive(1)
+    await statusHeader.click(); // asc, the same status is ordered by name
     names = await getTableRowNames(table);
-    expect(names.indexOf('John Doe')).toBeLessThan(names.indexOf('AAA SortFirst'));
     expect(names.indexOf('AAA SortFirst')).toBeLessThan(names.indexOf('ZZZ SortLast'));
 
-    await statusHeader.click(); // desc: Inactive first
+    await statusHeader.click(); // desc, still ordered by name
     names = await getTableRowNames(table);
-    expect(names.indexOf('AAA SortFirst')).toBeLessThan(names.indexOf('John Doe'));
     expect(names.indexOf('AAA SortFirst')).toBeLessThan(names.indexOf('ZZZ SortLast'));
 
     // -- Email: just verify sort indicator appears --
     const emailHeader = table.getByText('Email').first();
     await emailHeader.click();
     await expect(emailHeader.locator('svg')).toBeVisible();
+});
+
+test('test that sorting members by role puts the owner first', async ({ page, browser }) => {
+    const memberEmail = `sort+${Math.floor(Math.random() * 100000)}@perms.test`;
+    await inviteAndAcceptMember(page, browser, 'AAA Employee', memberEmail, 'Employee');
+
+    await goToMembersPage(page);
+    const table = page.getByTestId('member_table');
+    await expect(table.getByText('AAA Employee')).toBeVisible();
+
+    const roleHeader = table.getByText('Role').first();
+    await roleHeader.click(); // asc: Owner(0) < Employee(3)
+    let names = await getTableRowNames(table);
+    expect(names.indexOf('John Doe')).toBeLessThan(names.indexOf('AAA Employee'));
+
+    await roleHeader.click(); // desc: Employee first
+    names = await getTableRowNames(table);
+    expect(names.indexOf('AAA Employee')).toBeLessThan(names.indexOf('John Doe'));
 });
 
 test('test that member sort state persists after page reload', async ({ page }) => {
@@ -876,12 +897,13 @@ test('test that sorting members by billable rate works', async ({ page, ctx }) =
     await updateMemberBillableRateViaApi(ctx, highRateMember!.id, 20000);
     await updateMemberBillableRateViaApi(ctx, lowRateMember!.id, 5000);
 
-    await goToMembersPage(page);
+    await goToArchivedMembers(page);
     await clearTableState(page, 'member-table-state');
     await page.reload();
+    await page.getByRole('tab', { name: 'Archived' }).click();
 
     const table = page.getByTestId('member_table');
-    await expect(table).toBeVisible();
+    await expect(table.getByText('LowRate Member')).toBeVisible();
 
     // First click = desc (highest first), null rates last
     const billableHeader = table.getByRole('button', { name: /Billable Rate/ });

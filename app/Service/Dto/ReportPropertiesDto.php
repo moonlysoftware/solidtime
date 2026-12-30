@@ -46,6 +46,11 @@ class ReportPropertiesDto implements Castable
      */
     public ?Collection $memberTeamIds = null;
 
+    /**
+     * @var Collection<int, string>|null
+     */
+    public ?Collection $projectManagerIds = null;
+
     public ?string $descriptionContains = null;
 
     public ?bool $billable = null;
@@ -126,6 +131,8 @@ class ReportPropertiesDto implements Castable
                 $dto->setMemberIds($data->memberIds !== null ? (array) $data->memberIds : null);
                 // Note: memberTeamIds was added later so it is possible that the value is missing in persisted reports in the DB
                 $dto->setMemberTeamIds(isset($data->memberTeamIds) ? (array) $data->memberTeamIds : null);
+                // Note: projectManagerIds was added later so it is possible that the value is missing in persisted reports in the DB
+                $dto->setProjectManagerIds(isset($data->projectManagerIds) ? (array) $data->projectManagerIds : null);
                 // Note: descriptionContains was added later so it is possible that the value is missing in persisted reports in the DB
                 $dto->descriptionContains = $data->descriptionContains ?? null;
                 $dto->billable = $data->billable;
@@ -165,6 +172,7 @@ class ReportPropertiesDto implements Castable
                     'active' => $value->active,
                     'memberIds' => $value->memberIds?->toArray(),
                     'memberTeamIds' => $value->memberTeamIds?->toArray(),
+                    'projectManagerIds' => $value->projectManagerIds?->toArray(),
                     'descriptionContains' => $value->descriptionContains,
                     'billable' => $value->billable,
                     'clientIds' => $value->clientIds?->toArray(),
@@ -206,6 +214,14 @@ class ReportPropertiesDto implements Castable
     public function setMemberTeamIds(?array $memberTeamIds): void
     {
         $this->memberTeamIds = $memberTeamIds !== null && count($memberTeamIds) > 0 ? TimeEntryFilter::idArrayToCollection($memberTeamIds) : null;
+    }
+
+    /**
+     * @param  array<mixed>|null  $projectManagerIds
+     */
+    public function setProjectManagerIds(?array $projectManagerIds): void
+    {
+        $this->projectManagerIds = $projectManagerIds !== null && count($projectManagerIds) > 0 ? TimeEntryFilter::idArrayToCollection($projectManagerIds) : null;
     }
 
     /**

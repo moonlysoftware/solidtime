@@ -10,7 +10,6 @@ import {
     createTaskViaApi,
     createClientViaApi,
     createTimeEntryViaApi,
-    archiveProjectViaApi,
     updateOrganizationSettingViaApi,
 } from './utils/api';
 import { clearTableState, getSeededRowOrder } from './utils/table';
@@ -56,21 +55,8 @@ test('test that creating and deleting a new project via the modal works', async 
     await expect(page.getByTestId('project_table')).not.toContainText(newProjectName);
 });
 
-// Helper to select a status filter using the new dropdown UI
-async function selectStatusFilter(page: Page, status: 'Active' | 'Archived') {
-    // Click the Filter button to open the dropdown
-    await page.getByRole('button', { name: 'Filter projects' }).click();
-    // Click on Status submenu
-    await page.getByRole('menuitem', { name: 'Status' }).click();
-    // Select the status option
-    await page.getByRole('menuitem', { name: status }).click();
-}
-
-// Helper to remove status filter by clicking the X on the badge
-async function removeStatusFilter(page: Page) {
-    const statusBadge = page.getByTestId('status-filter-badge');
-    // Click the remove button (second button in the badge, contains XMarkIcon)
-    await statusBadge.locator('button').last().click();
+async function openTab(page: Page, name: 'Active' | 'Archived') {
+    await page.getByRole('tab', { name }).click();
 }
 
 test('test that archiving and unarchiving projects works', async ({ page, ctx }) => {
@@ -86,16 +72,9 @@ test('test that archiving and unarchiving projects works', async ({ page, ctx })
     await page.getByRole('row').first().getByRole('button').click();
     await page.getByRole('menuitem').getByText('Archive').first().click();
 
-    // Project should still be visible since default is "all" (no filter)
-    await expect(page.getByText(newProjectName)).toBeVisible();
-
-    // Apply Active filter - archived project should disappear
-    await selectStatusFilter(page, 'Active');
+    // Project should disappear from the Active tab and appear on the Archived tab
     await expect(page.getByText(newProjectName)).not.toBeVisible();
-
-    // Remove Active filter and apply Archived filter
-    await removeStatusFilter(page);
-    await selectStatusFilter(page, 'Archived');
+    await openTab(page, 'Archived');
     await expect(page.getByText(newProjectName)).toBeVisible();
 
     // Unarchive the project
@@ -105,9 +84,7 @@ test('test that archiving and unarchiving projects works', async ({ page, ctx })
     // Project should disappear from Archived view
     await expect(page.getByText(newProjectName)).not.toBeVisible();
 
-    // Remove Archived filter and apply Active filter to see the project
-    await removeStatusFilter(page);
-    await selectStatusFilter(page, 'Active');
+    await openTab(page, 'Active');
     await expect(page.getByText(newProjectName)).toBeVisible();
 });
 
@@ -521,7 +498,7 @@ test('test that sorting projects by all columns works', async ({ page, ctx }) =>
         projectId: projectA.id,
     });
 
-    // Project B: client Beta, high billable rate, has estimated time, archived
+    // Project B: client Beta, high billable rate, has estimated time
     const projectB = await createProjectViaApi(ctx, {
         name: 'BBB Project',
         client_id: clientBeta.id,
@@ -533,12 +510,6 @@ test('test that sorting projects by all columns works', async ({ page, ctx }) =>
     await createTimeEntryViaApi(ctx, {
         duration: '1h',
         projectId: projectB.id,
-    });
-    await archiveProjectViaApi(ctx, {
-        ...projectB,
-        client_id: clientBeta.id,
-        billable_rate: 15000,
-        estimated_time: 7200,
     });
 
     // Project C: no client, medium billable rate, no estimated time, active
@@ -659,75 +630,27 @@ test('test that sorting projects by all columns works', async ({ page, ctx }) =>
     await clickSortHeader('Progress', 'AAA Project');
     order = await getOrder();
     expect(order).toEqual(['AAA Project', 'BBB Project', 'CCC Project']); // 10%, 50%, no estimate
-
-    // --- Sort by Status (first click = active first, archived last) ---
-    await expect(async () => {
-        await clickSortHeader('Status', 'AAA Project');
-        order = await getOrder();
-        expect(order.indexOf('BBB Project')).toBeGreaterThan(order.indexOf('AAA Project'));
-        expect(order.indexOf('BBB Project')).toBeGreaterThan(order.indexOf('CCC Project'));
-    }).toPass({ timeout: 5000 });
-
-    // Reverse: archived first
-    await expect(async () => {
-        await clickSortHeader('Status', 'BBB Project');
-        order = await getOrder();
-        expect(order.indexOf('BBB Project')).toBeLessThan(order.indexOf('AAA Project'));
-        expect(order.indexOf('BBB Project')).toBeLessThan(order.indexOf('CCC Project'));
-    }).toPass({ timeout: 5000 });
 });
 
 // Filter tests
-test('test that filtering projects by status works', async ({ page, ctx }) => {
-    const newProjectName = 'Filter Test Project ' + Math.floor(1 + Math.random() * 10000);
-    await createProjectViaApi(ctx, { name: newProjectName });
-
-    await goToProjectsOverview(page);
-    await clearTableState(page, 'project-table-state');
-    await page.reload();
-    await expect(page.getByText(newProjectName)).toBeVisible({ timeout: 10000 });
-
-    // Archive the project
-    await page.getByRole('row').first().getByRole('button').click();
-    await page.getByRole('menuitem').getByText('Archive').first().click();
-
-    // Project should still be visible (default is "all" - no filter)
-    await expect(page.getByText(newProjectName)).toBeVisible();
-
-    // Apply Active filter - archived project should disappear
-    await selectStatusFilter(page, 'Active');
-    await expect(page.getByText(newProjectName)).not.toBeVisible();
-
-    // Remove Active filter - project should reappear (back to "all")
-    await removeStatusFilter(page);
-    await expect(page.getByText(newProjectName)).toBeVisible();
-
-    // Apply Archived filter - project should still be visible
-    await selectStatusFilter(page, 'Archived');
-    await expect(page.getByText(newProjectName)).toBeVisible();
-
-    // Remove Archived filter and apply Active filter - project should not be visible
-    await removeStatusFilter(page);
-    await selectStatusFilter(page, 'Active');
-    await expect(page.getByText(newProjectName)).not.toBeVisible();
-});
-
 test('test that filter state persists after page reload', async ({ page }) => {
     await goToProjectsOverview(page);
     await clearTableState(page, 'project-table-state');
     await page.reload();
 
-    // Apply Active status filter
-    await selectStatusFilter(page, 'Active');
+    // Apply Private visibility filter
+    await page.getByRole('button', { name: 'Filter projects' }).click();
+    await page.getByRole('menuitem', { name: 'Visibility' }).click();
+    await page.getByRole('menuitem', { name: 'Private' }).click();
 
     // Verify the filter badge is visible
-    await expect(page.getByTestId('status-filter-badge')).toBeVisible();
+    await expect(page.getByTestId('visibility-filter-badge')).toBeVisible();
 
     // Reload the page
     await page.reload();
 
     // Verify the filter badge is still visible after reload
-    await expect(page.getByTestId('status-filter-badge')).toBeVisible();
+    await expect(page.getByTestId('visibility-filter-badge')).toBeVisible();
 });
 
 test('test that projects without a client or estimate are ordered by name at the bottom', async ({
@@ -1102,7 +1025,9 @@ test('test that project context menu archive archives the project', async ({ pag
         ),
         page.getByRole('menuitem', { name: 'Archive' }).click(),
     ]);
-    // After archiving, the project stays visible (default filter is 'all') but status changes to 'Archived'
+    // After archiving, the project moves to the Archived tab
+    await expect(row).toHaveCount(0);
+    await openTab(page, 'Archived');
     await expect(row).toContainText('Archived');
 });
 

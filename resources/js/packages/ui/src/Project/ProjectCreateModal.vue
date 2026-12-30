@@ -115,6 +115,7 @@ const currentClientName = computed(() => {
                         </template>
                     </ClientDropdown>
                 </Field>
+                <slot name="fields" :project="project"></slot>
                 <ProjectEditBillableSection
                     v-model:is-billable="project.is_billable"
                     v-model:billable-rate="project.billable_rate"

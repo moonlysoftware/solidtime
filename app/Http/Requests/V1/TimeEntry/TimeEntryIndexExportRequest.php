@@ -30,6 +30,7 @@ class TimeEntryIndexExportRequest extends TimeEntryIndexRequest
 {
     use DescriptionFilterRules;
     use MemberTeamFilterRules;
+    use ProjectManagerFilterRules;
 
     /**
      * Get the validation rules that apply to the request.
@@ -67,6 +68,7 @@ class TimeEntryIndexExportRequest extends TimeEntryIndexRequest
                 }),
             ],
             ...$this->memberTeamFilterRules(),
+            ...$this->projectManagerFilterRules(),
             ...$this->descriptionFilterRules(),
             // Filter by client IDs, client IDs are OR combined
             'client_ids' => [

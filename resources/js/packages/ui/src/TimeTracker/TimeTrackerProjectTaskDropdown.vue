@@ -251,6 +251,7 @@ function updateFilteredResults() {
                     color: 'var(--theme-color-icon-default)',
                     value: NO_PROJECT_ID,
                     client_id: null,
+                    project_manager_id: null,
                     billable_rate: null,
                     old_billable_rates: [],
                     is_archived: false,
