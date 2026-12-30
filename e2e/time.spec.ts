@@ -17,6 +17,7 @@ import {
     updateOrganizationCurrencyViaWeb,
     updateOrganizationSettingViaApi,
 } from './utils/api';
+import { pickProjectTask, withTask } from './utils/projectTask';
 
 // Date picker button name patterns for different date formats
 // Matches: "Pick a date", "YYYY-MM-DD", "DD/MM/YYYY", "DD.MM.YYYY", "MM/DD/YYYY", "DD-MM-YYYY", "MM-DD-YYYY"
@@ -770,7 +771,7 @@ test('test that resetting project selection in mass update modal does not update
     ctx,
 }) => {
     const projectName = 'Mass Update Reset Project ' + Math.floor(1 + Math.random() * 10000);
-    await createProjectViaApi(ctx, { name: projectName });
+    await withTask(ctx, createProjectViaApi(ctx, { name: projectName }));
 
     // Create a time entry with the project assigned
     await createBareTimeEntryViaApi(ctx, 'Mass update reset test', '1h');
@@ -780,7 +781,7 @@ test('test that resetting project selection in mass update modal does not update
     const timeEntryRow = page.locator('[data-testid="time_entry_row"]').first();
     await expect(timeEntryRow).toBeVisible();
     await timeEntryRow.getByRole('button', { name: 'No Project' }).click();
-    await page.getByRole('option', { name: projectName }).click();
+    await pickProjectTask(page, projectName);
     await expect(timeEntryRow.getByRole('button', { name: projectName })).toBeVisible();
 
     // Now open mass update modal
@@ -797,7 +798,7 @@ test('test that resetting project selection in mass update modal does not update
 
     // Select the project, then click the reset (X) button
     await projectDropdown.click();
-    await page.getByRole('option', { name: projectName }).click();
+    await pickProjectTask(page, projectName);
 
     // Now the dropdown shows the project name, click the X to reset
     await expect(page.getByRole('dialog').getByRole('button', { name: projectName })).toBeVisible();
@@ -886,8 +887,8 @@ test('test that changing project on a time entry row from non-billable to billab
     const billableProjectName = 'Billable Row Project ' + Math.floor(1 + Math.random() * 10000);
     const nonBillableProjectName =
         'NonBillable Row Project ' + Math.floor(1 + Math.random() * 10000);
-    await createProjectViaApi(ctx, { name: nonBillableProjectName });
-    await createBillableProjectViaApi(ctx, { name: billableProjectName });
+    await withTask(ctx, createProjectViaApi(ctx, { name: nonBillableProjectName }));
+    await withTask(ctx, createBillableProjectViaApi(ctx, { name: billableProjectName }));
     await createBareTimeEntryViaApi(ctx, 'Test billable row', '1h');
 
     await goToTimeOverview(page);
@@ -902,7 +903,7 @@ test('test that changing project on a time entry row from non-billable to billab
                 response.request().method() === 'PUT' &&
                 response.status() === 200
         ),
-        page.getByRole('option', { name: nonBillableProjectName }).click(),
+        pickProjectTask(page, nonBillableProjectName),
     ]);
 
     // Now switch to the billable project
@@ -914,7 +915,7 @@ test('test that changing project on a time entry row from non-billable to billab
                 response.request().method() === 'PUT' &&
                 response.status() === 200
         ),
-        page.getByRole('option', { name: billableProjectName }).click(),
+        pickProjectTask(page, billableProjectName),
     ]);
     const responseBody = await updateResponse.json();
     expect(responseBody.data.billable).toBe(true);
@@ -927,8 +928,8 @@ test('test that changing project on a time entry row from billable to non-billab
     const billableProjectName = 'Billable Row Rev Project ' + Math.floor(1 + Math.random() * 10000);
     const nonBillableProjectName =
         'NonBillable Row Rev Project ' + Math.floor(1 + Math.random() * 10000);
-    await createBillableProjectViaApi(ctx, { name: billableProjectName });
-    await createProjectViaApi(ctx, { name: nonBillableProjectName });
+    await withTask(ctx, createBillableProjectViaApi(ctx, { name: billableProjectName }));
+    await withTask(ctx, createProjectViaApi(ctx, { name: nonBillableProjectName }));
     await createBareTimeEntryViaApi(ctx, 'Test billable row reverse', '1h');
 
     await goToTimeOverview(page);
@@ -943,7 +944,7 @@ test('test that changing project on a time entry row from billable to non-billab
                 response.request().method() === 'PUT' &&
                 response.status() === 200
         ),
-        page.getByRole('option', { name: billableProjectName }).click(),
+        pickProjectTask(page, billableProjectName),
     ]);
     const firstBody = await firstResponse.json();
     expect(firstBody.data.billable).toBe(true);
@@ -957,7 +958,7 @@ test('test that changing project on a time entry row from billable to non-billab
                 response.request().method() === 'PUT' &&
                 response.status() === 200
         ),
-        page.getByRole('option', { name: nonBillableProjectName }).click(),
+        pickProjectTask(page, nonBillableProjectName),
     ]);
     const responseBody = await updateResponse.json();
     expect(responseBody.data.billable).toBe(false);
@@ -1542,7 +1543,7 @@ test('test that bare integer in create modal with decimal format is interpreted 
 
 test('test that project selection works in create modal', async ({ page, ctx }) => {
     const projectName = 'Create Modal Project ' + Math.floor(1 + Math.random() * 10000);
-    await createProjectViaApi(ctx, { name: projectName });
+    await withTask(ctx, createProjectViaApi(ctx, { name: projectName }));
 
     await goToTimeOverview(page);
 
@@ -1559,7 +1560,7 @@ test('test that project selection works in create modal', async ({ page, ctx }) 
 
     // Select project
     await page.getByRole('dialog').getByRole('button', { name: 'No Project' }).click();
-    await page.getByRole('option', { name: projectName }).click();
+    await pickProjectTask(page, projectName);
 
     // Verify project is selected
     await expect(page.getByRole('dialog').getByRole('button', { name: projectName })).toBeVisible();
@@ -1577,6 +1578,7 @@ test('test that project selection works in create modal', async ({ page, ctx }) 
     ]);
     const createBody = await createResponse.json();
     expect(createBody.data.project_id).not.toBeNull();
+    expect(createBody.data.task_id).not.toBeNull();
 });
 
 test('test that ctrl+enter submits the create modal after selecting a project via keyboard', async ({
@@ -1585,7 +1587,7 @@ test('test that ctrl+enter submits the create modal after selecting a project vi
 }) => {
     // Regression test for https://github.com/solidtime-io/solidtime/issues/1238
     const projectName = 'Keyboard Submit Project ' + Math.floor(1 + Math.random() * 10000);
-    await createProjectViaApi(ctx, { name: projectName });
+    await withTask(ctx, createProjectViaApi(ctx, { name: projectName }));
 
     await goToTimeOverview(page);
 
@@ -1606,6 +1608,9 @@ test('test that ctrl+enter submits the create modal after selecting a project vi
     await page.keyboard.press('Enter');
     await page.getByTestId('client_dropdown_search').fill(projectName);
     await expect(page.getByRole('option', { name: projectName })).toBeVisible();
+    // The first Enter opens the tasks of the project, the second one selects the first task
+    await page.keyboard.press('Enter');
+    await expect(page.locator('[data-task-id]')).toBeVisible();
     await page.keyboard.press('Enter');
     const projectTrigger = page.getByRole('dialog').getByRole('button', { name: projectName });
     await expect(projectTrigger).toBeVisible();
@@ -1775,7 +1780,7 @@ test('test that changing project in edit modal from non-billable to billable upd
     ctx,
 }) => {
     const billableProjectName = 'Billable Modal Project ' + Math.floor(1 + Math.random() * 10000);
-    await createBillableProjectViaApi(ctx, { name: billableProjectName });
+    await withTask(ctx, createBillableProjectViaApi(ctx, { name: billableProjectName }));
     await createBareTimeEntryViaApi(ctx, 'Test billable modal', '1h');
 
     await goToTimeOverview(page);
@@ -1793,7 +1798,7 @@ test('test that changing project in edit modal from non-billable to billable upd
 
     // Select the billable project
     await page.getByRole('dialog').getByRole('button', { name: 'No Project' }).click();
-    await page.getByRole('option', { name: billableProjectName }).click();
+    await pickProjectTask(page, billableProjectName);
 
     // Verify the billable dropdown updated to Billable
     await expect(
@@ -1819,7 +1824,7 @@ test('test that opening edit modal for a time entry with manually overridden bil
     ctx,
 }) => {
     const billableProjectName = 'Billable Persist Project ' + Math.floor(1 + Math.random() * 10000);
-    await createBillableProjectViaApi(ctx, { name: billableProjectName });
+    await withTask(ctx, createBillableProjectViaApi(ctx, { name: billableProjectName }));
     await createBareTimeEntryViaApi(ctx, 'Test persist billable override', '1h');
 
     await goToTimeOverview(page);
@@ -1831,7 +1836,7 @@ test('test that opening edit modal for a time entry with manually overridden bil
     await expect(page.getByRole('dialog')).toBeVisible();
 
     await page.getByRole('dialog').getByRole('button', { name: 'No Project' }).click();
-    await page.getByRole('option', { name: billableProjectName }).click();
+    await pickProjectTask(page, billableProjectName);
 
     // Verify it auto-set to Billable
     await expect(
@@ -1892,8 +1897,8 @@ test('test that changing project in edit modal from billable to non-billable upd
         'Billable Modal Rev Project ' + Math.floor(1 + Math.random() * 10000);
     const nonBillableProjectName =
         'NonBillable Modal Rev Project ' + Math.floor(1 + Math.random() * 10000);
-    await createBillableProjectViaApi(ctx, { name: billableProjectName });
-    await createProjectViaApi(ctx, { name: nonBillableProjectName });
+    await withTask(ctx, createBillableProjectViaApi(ctx, { name: billableProjectName }));
+    await withTask(ctx, createProjectViaApi(ctx, { name: nonBillableProjectName }));
     await createBareTimeEntryViaApi(ctx, 'Test billable modal reverse', '1h');
 
     await goToTimeOverview(page);
@@ -1906,7 +1911,7 @@ test('test that changing project in edit modal from billable to non-billable upd
 
     // First assign the billable project
     await page.getByRole('dialog').getByRole('button', { name: 'No Project' }).click();
-    await page.getByRole('option', { name: billableProjectName }).click();
+    await pickProjectTask(page, billableProjectName);
 
     // Verify billable status flipped to Billable
     await expect(
@@ -1915,7 +1920,7 @@ test('test that changing project in edit modal from billable to non-billable upd
 
     // Now switch to the non-billable project
     await page.getByRole('dialog').getByRole('button', { name: billableProjectName }).click();
-    await page.getByRole('option', { name: nonBillableProjectName }).click();
+    await pickProjectTask(page, nonBillableProjectName);
 
     // Verify billable status reverted to Non-Billable
     await expect(

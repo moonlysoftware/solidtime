@@ -20,6 +20,7 @@ import {
     updateOrganizationSettingViaApi,
     updateUserProfileViaApi,
 } from './utils/api';
+import { pickProjectTask, withTask } from './utils/projectTask';
 import {
     selectTimezone,
     selectWeekStart,
@@ -391,7 +392,10 @@ test('test that goal progress updates after changing the project of the running 
     page,
     ctx,
 }) => {
-    const project = await createProjectViaApi(ctx, { name: 'Running Project', is_public: true });
+    const project = await withTask(
+        ctx,
+        createProjectViaApi(ctx, { name: 'Running Project', is_public: true })
+    );
     const start = new Date(Date.now() - 30 * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
     await createRunningTimeEntryWithStartViaApi(ctx, 'Running work', start);
     const goal = await createGoalViaApi(ctx, {
@@ -415,7 +419,7 @@ test('test that goal progress updates after changing the project of the running 
                 response.status() === 200 &&
                 (await response.json()).data.project_id === project.id
         ),
-        page.getByRole('option').filter({ hasText: project.name }).click(),
+        pickProjectTask(page, project.name),
     ]);
 
     await navigateViaSidebar(page, 'Goals');

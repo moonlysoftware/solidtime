@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { PLAYWRIGHT_BASE_URL } from '../../playwright/config';
+import { pickProjectTask } from './projectTask';
 
 // ──────────────────────────────────────────────────
 // Navigation
@@ -167,7 +168,7 @@ export async function createTimeEntryWithProject(
         .fill(`Entry for ${projectName}`);
 
     await page.getByRole('button', { name: 'No Project' }).click();
-    await page.getByRole('option').filter({ hasText: projectName }).click();
+    await pickProjectTask(page, projectName);
 
     await page.locator('[role="dialog"] input[name="Duration"]').fill(duration);
     await page.locator('[role="dialog"] input[name="Duration"]').press('Tab');

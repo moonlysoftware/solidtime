@@ -102,11 +102,8 @@ const isRunningInDifferentOrganization = computed(() => {
 });
 
 async function createProject(project: CreateProjectBody): Promise<Project | undefined> {
-    const newProject = await useProjectsStore().createProject(project);
-    if (newProject) {
-        currentTimeEntry.value.project_id = newProject.id;
-    }
-    return newProject;
+    // Do not select the new project: time is tracked on a task, which has to be picked first.
+    return await useProjectsStore().createProject(project);
 }
 async function createClient(client: CreateClientBody) {
     return await useClientsStore().createClient(client);

@@ -28,6 +28,10 @@ const props = defineProps<{
     searchPlaceholder: string;
     getKeyFromItem: (item: T) => string;
     getNameForItem: (item: T) => string;
+    // Shown next to the name, to tell items with the same name apart
+    getDescriptionForItem?: (item: T) => string;
+    // Shown as a dot before the name
+    getColorForItem?: (item: T) => string | undefined;
     noItemLabel?: string;
 }>();
 
@@ -43,20 +47,29 @@ watch(open, (isOpen) => {
     }
 });
 
+function descriptionForItem(item: T): string {
+    return props.getDescriptionForItem?.(item) ?? '';
+}
+
 const sortedItems = computed(() => {
     return [...props.items].sort((a, b) => {
         const aSelected = pinnedSelection.value.has(props.getKeyFromItem(a)) ? 0 : 1;
         const bSelected = pinnedSelection.value.has(props.getKeyFromItem(b)) ? 0 : 1;
         if (aSelected !== bSelected) return aSelected - bSelected;
-        return props.getNameForItem(a).localeCompare(props.getNameForItem(b));
+        return (
+            props.getNameForItem(a).localeCompare(props.getNameForItem(b)) ||
+            descriptionForItem(a).localeCompare(descriptionForItem(b))
+        );
     });
 });
 
 const filteredItems = computed(() => {
     const search = searchValue.value.toLowerCase().trim();
     if (!search) return sortedItems.value;
-    return sortedItems.value.filter((item) =>
-        props.getNameForItem(item).toLowerCase().includes(search)
+    return sortedItems.value.filter(
+        (item) =>
+            props.getNameForItem(item).toLowerCase().includes(search) ||
+            descriptionForItem(item).toLowerCase().includes(search)
     );
 });
 
@@ -121,7 +134,12 @@ const emit = defineEmits(['update:modelValue', 'changed', 'submit']);
                 <ComboboxContent
                     :dismiss-able="false"
                     position="inline"
-                    class="mt-2 min-w-60 max-w-80">
+                    class="mt-2"
+                    :class="
+                        getDescriptionForItem
+                            ? 'w-[28rem] max-w-[calc(100vw-3rem)]'
+                            : 'min-w-60 max-w-80'
+                    ">
                     <ComboboxViewport class="max-h-60 overflow-y-auto">
                         <ComboboxVirtualizer
                             v-slot="{ option }"
@@ -137,7 +155,24 @@ const emit = defineEmits(['update:modelValue', 'changed', 'submit']);
                                     aria-hidden="true"
                                     :tabindex="-1"
                                     class="pointer-events-none" />
-                                <span class="truncate">{{ nameForRow(option) }}</span>
+                                <span
+                                    v-if="option.kind === 'item' && getColorForItem"
+                                    :style="{
+                                        backgroundColor:
+                                            getColorForItem(option.item) ??
+                                            'var(--theme-color-icon-default)',
+                                    }"
+                                    data-testid="multiselect_color"
+                                    class="h-2.5 w-2.5 shrink-0 rounded-full"></span>
+                                <span class="truncate" :title="nameForRow(option)">{{
+                                    nameForRow(option)
+                                }}</span>
+                                <span
+                                    v-if="option.kind === 'item' && descriptionForItem(option.item)"
+                                    :title="descriptionForItem(option.item)"
+                                    class="ml-auto max-w-[60%] shrink-0 truncate pl-2 text-xs text-text-tertiary">
+                                    {{ descriptionForItem(option.item) }}
+                                </span>
                             </ComboboxItem>
                         </ComboboxVirtualizer>
                     </ComboboxViewport>

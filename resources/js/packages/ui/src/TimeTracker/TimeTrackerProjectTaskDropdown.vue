@@ -106,8 +106,36 @@ watch(
 );
 
 watch([suggestions, () => props.projects, () => props.tasks, () => props.clients], () => {
-    if (open.value) updateFilteredResults();
+    if (open.value) refreshFilteredResults();
 });
+
+// Suggestions and project data can arrive while the user is already picking a task: keep the
+// opened projects open and the highlight in place when the list is rebuilt.
+function refreshFilteredResults() {
+    const expandedById = new Map(
+        filteredProjects.value.map((filteredProject) => [
+            filteredProject.id,
+            filteredProject.expanded,
+        ])
+    );
+    const highlightedId = highlightedItemId.value;
+    const isPicking = [...expandedById.values()].some((expanded) => expanded);
+
+    updateFilteredResults();
+    for (const filteredProject of filteredProjects.value) {
+        filteredProject.expanded = expandedById.get(filteredProject.id) ?? filteredProject.expanded;
+    }
+
+    if (!isPicking) return;
+    nextTick(() => {
+        const isStillListed = filteredProjects.value.some(
+            (filteredProject) =>
+                filteredProject.id === highlightedId ||
+                filteredProject.tasks.some((filteredTask) => filteredTask.id === highlightedId)
+        );
+        if (isStillListed) highlightedItemId.value = highlightedId;
+    });
+}
 
 const filteredResults = ref<ClientsWithProjectsWithTasks>([]);
 
@@ -411,7 +439,13 @@ function setProjectAndClientBasedOnHighlightedItem() {
         .flat()
         .find((task) => task.id === highlightedItemId.value);
     if (highlightedProject) {
-        selectProject(highlightedProject.id);
+        if (highlightedProject.tasks.length > 0) {
+            // Open the tasks and continue on the first one, so that pressing Enter again selects it.
+            highlightedProject.expanded = true;
+            highlightedItemId.value = highlightedProject.tasks[0]!.id;
+        } else {
+            activateProject(highlightedProject);
+        }
     }
     if (highlightedTask) {
         selectTask(highlightedTask.id);
@@ -419,9 +453,12 @@ function setProjectAndClientBasedOnHighlightedItem() {
 }
 
 function updateSearchValue(event: Event) {
-    const newInput = (event.target as HTMLInputElement).value;
+    const input = event.target as HTMLInputElement;
+    const newInput = input.value;
     if (newInput === ' ') {
         searchValue.value = '';
+        // The dropdown can stay open after this, so remove the typed space as well.
+        input.value = '';
         setProjectAndClientBasedOnHighlightedItem();
     } else {
         searchValue.value = newInput;
@@ -455,6 +492,7 @@ function moveHighlightUp() {
             }
             highlightedItemId.value = currentProjectWithTasks.tasks[taskIndex - 1]!.id;
         }
+        return;
     }
     if (currentHighlightedIndex === 0) {
         // selected project is the first project in the list
@@ -510,6 +548,7 @@ function moveHighlightDown() {
             }
             highlightedItemId.value = currentProjectWithTasks.tasks[taskIndex + 1]!.id;
         }
+        return;
     }
     if (currentHighlightedIndex === filteredProjects.value.length - 1) {
         // selected project is the last project in the list
@@ -626,6 +665,23 @@ function selectProject(projectId: string) {
     emit('changed', project.value, task.value);
 }
 
+// Time is always tracked on a task: a project only opens its task list and cannot be
+// selected itself. "No Project" is the exception, it clears the selection.
+function activateProject(projectWithTasks: ProjectWithTasks) {
+    if (projectWithTasks.id === NO_PROJECT_ID) {
+        selectProject(projectWithTasks.id);
+        return;
+    }
+    if (projectWithTasks.tasks.length > 0) {
+        projectWithTasks.expanded = !projectWithTasks.expanded;
+    }
+    searchInput.value?.focus({ preventScroll: true });
+}
+
+function hasNoTasks(projectWithTasks: ProjectWithTasks) {
+    return projectWithTasks.id !== NO_PROJECT_ID && projectWithTasks.tasks.length === 0;
+}
+
 const showCreateProject = ref(false);
 </script>
 
@@ -693,7 +749,11 @@ const showCreateProject = ref(false);
                                 class="px-1 py-0.5 cursor-default"
                                 :value="row.project.id"
                                 :data-project-id="row.project.id"
-                                @click="selectProject(row.project.id)">
+                                :aria-disabled="hasNoTasks(row.project) || undefined"
+                                :aria-expanded="
+                                    row.project.tasks.length > 0 ? row.project.expanded : undefined
+                                "
+                                @click="activateProject(row.project)">
                                 <div
                                     class="rounded-lg"
                                     :class="{
@@ -702,6 +762,7 @@ const showCreateProject = ref(false);
                                     }">
                                     <ProjectDropdownItem
                                         class="hover:!bg-transparent"
+                                        :class="{ 'opacity-50': hasNoTasks(row.project) }"
                                         :selected="isProjectSelected(row.project)"
                                         :name="row.project.name"
                                         :color="row.project.color"
@@ -716,14 +777,7 @@ const showCreateProject = ref(false);
                                                         row.project.expanded,
                                                     'hover:bg-white/5 hover:text-text-secondary text-text-tertiary':
                                                         !row.project.expanded,
-                                                }"
-                                                @click.prevent.stop="
-                                                    () => {
-                                                        row.project.expanded =
-                                                            !row.project.expanded;
-                                                        searchInput?.focus();
-                                                    }
-                                                ">
+                                                }">
                                                 <span class="whitespace-nowrap"
                                                     >{{ row.project.tasks.length }} Tasks</span
                                                 >
@@ -734,6 +788,11 @@ const showCreateProject = ref(false);
                                                     }"
                                                     class="w-4"></ChevronDownIcon>
                                             </button>
+                                            <span
+                                                v-else-if="hasNoTasks(row.project)"
+                                                class="px-2 py-0.5 mr-2 text-xs text-text-tertiary shrink-0 whitespace-nowrap"
+                                                >No tasks</span
+                                            >
                                         </template>
                                     </ProjectDropdownItem>
                                 </div>

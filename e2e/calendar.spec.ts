@@ -15,6 +15,7 @@ import {
     updateUserProfileViaApi,
     updateOrganizationSettingViaApi,
 } from './utils/api';
+import { pickProjectTask, withTask } from './utils/projectTask';
 
 async function goToCalendar(page: Page) {
     await page.goto(PLAYWRIGHT_BASE_URL + '/calendar');
@@ -66,7 +67,7 @@ test('test that changing project in calendar edit modal from non-billable to bil
 }) => {
     const billableProjectName = 'Billable Cal Project ' + Math.floor(1 + Math.random() * 10000);
 
-    await createBillableProjectViaApi(ctx, { name: billableProjectName });
+    await withTask(ctx, createBillableProjectViaApi(ctx, { name: billableProjectName }));
     await createBareTimeEntryViaApi(ctx, 'Test billable calendar', '1h');
 
     await goToCalendar(page);
@@ -82,7 +83,7 @@ test('test that changing project in calendar edit modal from non-billable to bil
 
     // Select the billable project
     await page.getByRole('dialog').getByRole('button', { name: 'No Project' }).click();
-    await page.getByRole('option', { name: billableProjectName }).click();
+    await pickProjectTask(page, billableProjectName);
 
     // Verify the billable dropdown updated to Billable
     await expect(
@@ -111,8 +112,8 @@ test('test that changing project in calendar edit modal from billable to non-bil
     const nonBillableProjectName =
         'NonBillable Cal Rev Project ' + Math.floor(1 + Math.random() * 10000);
 
-    await createBillableProjectViaApi(ctx, { name: billableProjectName });
-    await createProjectViaApi(ctx, { name: nonBillableProjectName });
+    await withTask(ctx, createBillableProjectViaApi(ctx, { name: billableProjectName }));
+    await withTask(ctx, createProjectViaApi(ctx, { name: nonBillableProjectName }));
     await createBareTimeEntryViaApi(ctx, 'Test billable cal reverse', '1h');
 
     await goToCalendar(page);
@@ -127,7 +128,7 @@ test('test that changing project in calendar edit modal from billable to non-bil
 
     // First assign the billable project
     await page.getByRole('dialog').getByRole('button', { name: 'No Project' }).click();
-    await page.getByRole('option', { name: billableProjectName }).click();
+    await pickProjectTask(page, billableProjectName);
 
     // Verify billable status flipped to Billable
     await expect(
@@ -136,7 +137,7 @@ test('test that changing project in calendar edit modal from billable to non-bil
 
     // Now switch to the non-billable project
     await page.getByRole('dialog').getByRole('button', { name: billableProjectName }).click();
-    await page.getByRole('option', { name: nonBillableProjectName }).click();
+    await pickProjectTask(page, nonBillableProjectName);
 
     // Verify billable status reverted to Non-Billable
     await expect(
@@ -164,7 +165,7 @@ test('test that opening calendar edit modal for a time entry with manually overr
     const billableProjectName =
         'Billable Cal Persist Project ' + Math.floor(1 + Math.random() * 10000);
 
-    await createBillableProjectViaApi(ctx, { name: billableProjectName });
+    await withTask(ctx, createBillableProjectViaApi(ctx, { name: billableProjectName }));
     await createBareTimeEntryViaApi(ctx, 'Test cal persist override', '1h');
 
     await goToCalendar(page);
@@ -179,7 +180,7 @@ test('test that opening calendar edit modal for a time entry with manually overr
 
     // Assign the billable project
     await page.getByRole('dialog').getByRole('button', { name: 'No Project' }).click();
-    await page.getByRole('option', { name: billableProjectName }).click();
+    await pickProjectTask(page, billableProjectName);
 
     // Verify it auto-set to Billable
     await expect(
@@ -1863,7 +1864,6 @@ test.describe('Timezone & Localization', () => {
 
     test('12-hour time format shows AM/PM on slot labels', async ({ page, ctx }) => {
         await updateOrganizationSettingViaApi(ctx, { time_format: '12-hours' });
-        await page.reload();
         await goToCalendar(page);
 
         // Look for AM/PM in slot labels
@@ -1878,7 +1878,6 @@ test.describe('Timezone & Localization', () => {
 
     test('24-hour time format does not show AM/PM on slot labels', async ({ page, ctx }) => {
         await updateOrganizationSettingViaApi(ctx, { time_format: '24-hours' });
-        await page.reload();
         await goToCalendar(page);
 
         const slotLabels = page.locator('.fc-timegrid-slot-label-cushion');
@@ -1896,7 +1895,6 @@ test.describe('Timezone & Localization', () => {
             interval_format: 'hours-minutes-colon-separated',
         });
         await createBareTimeEntryViaApi(ctx, 'Duration format test', '1h 30min');
-        await page.reload();
         await goToCalendar(page);
 
         const event = page.locator('.fc-event').filter({ hasText: 'Duration format test' }).first();

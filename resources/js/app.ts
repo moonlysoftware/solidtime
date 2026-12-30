@@ -10,10 +10,12 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { type DefineComponent } from 'vue';
 import { setupPrefetching } from '@/utils/prefetch';
 import { reloadOnStaleAssets } from '@/utils/reloadOnStaleAssets';
+import { skipDuplicatePrefetch } from '@/utils/skipDuplicatePrefetch';
 import { getWhitelabel } from '@/utils/whitelabel';
 import { withTabTimer } from '@/utils/useTabTimerIndicator';
 
 reloadOnStaleAssets();
+skipDuplicatePrefetch();
 
 interface ExtensionManifest {
     name?: string;

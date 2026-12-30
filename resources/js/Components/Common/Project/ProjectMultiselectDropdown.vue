@@ -23,6 +23,10 @@ function getNameForItem(item: Project) {
     return item.name;
 }
 
+function getColorForItem(item: Project) {
+    return item.color;
+}
+
 const emit = defineEmits<{
     submit: [];
 }>();
@@ -35,6 +39,7 @@ const emit = defineEmits<{
         :items="items"
         :get-key-from-item="getKeyFromItem"
         :get-name-for-item="getNameForItem"
+        :get-color-for-item="getColorForItem"
         no-item-label="No Project"
         @submit="emit('submit')">
         <template #trigger>

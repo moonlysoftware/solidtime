@@ -18,6 +18,7 @@ import {
     markTaskDoneViaApi,
     updateOrganizationCurrencyViaWeb,
 } from './utils/api';
+import { pickProjectTask } from './utils/projectTask';
 
 // Date picker button name patterns for different date formats
 const DATE_DISPLAY_PATTERN = /^\d{4}-\d{2}-\d{2}$|^\d{2}\/\d{2}\/\d{4}$|^\d{2}\.\d{2}\.\d{4}$/;
@@ -420,7 +421,8 @@ test('test that picking a recently tracked entry starts a timer with its fields'
     ]);
     await assertThatTimerHasStarted(page);
     await expect(description).toHaveValue('Recent work item');
-    await expect(page.getByRole('button', { name: project.name })).toBeVisible();
+    // Exact, because the entry in the list below has a "Show details of <project>" button
+    await expect(page.getByRole('button', { name: project.name, exact: true })).toBeVisible();
 
     // Cleanup: stop the running (project-bearing) entry
     await Promise.all([
@@ -471,8 +473,9 @@ test('test that creating a new project from the time tracker dropdown prefills t
         page.getByRole('button', { name: 'Create Project' }).click(),
     ]);
 
-    // The project dropdown should now show the newly created project
-    await expect(page.getByRole('button', { name: searchText })).toBeVisible();
+    // The new project has no task yet, so it is listed but not selected
+    await page.getByRole('button', { name: 'No Project' }).click();
+    await expect(page.getByRole('option', { name: searchText })).toBeVisible();
 });
 
 test('test that adding a project and tag before starting timer works', async ({ page }) => {
@@ -527,22 +530,25 @@ test.describe('Project Task Dropdown', () => {
         // Seed enough projects that the target sits outside the initially rendered window.
         const seed = Math.floor(Math.random() * 100000);
         const prefix = `VirtProj ${seed} `;
-        await Promise.all(
+        const projects = await Promise.all(
             Array.from({ length: 30 }, (_, i) =>
                 createProjectViaApi(ctx, { name: prefix + String(i).padStart(2, '0') })
             )
         );
         const target = prefix + '27';
+        const taskName = `VirtTask ${seed}`;
+        const targetProject = projects.find((project) => project.name === target)!;
+        await createTaskViaApi(ctx, { name: taskName, project_id: targetProject.id });
 
         await goToDashboard(page);
         await page.waitForLoadState('networkidle');
 
         await page.getByRole('button', { name: 'No Project' }).click();
         await page.getByTestId('client_dropdown_search').fill(target);
-        await page.getByRole('option').filter({ hasText: target }).click();
+        await pickProjectTask(page, target, taskName);
 
-        // The trigger now reflects the selected project.
-        await expect(page.getByRole('button', { name: target })).toBeVisible();
+        // The trigger now reflects the selected project and task.
+        await expect(page.getByRole('button', { name: `${target} ${taskName}` })).toBeVisible();
     });
 
     test('test that expanding a project and selecting a task works', async ({ page, ctx }) => {
@@ -559,8 +565,10 @@ test.describe('Project Task Dropdown', () => {
         const projectOption = page.getByRole('option').filter({ hasText: projectName });
         await expect(projectOption).toBeVisible();
 
-        // Expand the project's tasks via the "N Tasks" button, then select the task.
-        await projectOption.getByText(/Tasks/).click();
+        // Clicking the project only opens its tasks, nothing is selected yet.
+        await projectOption.getByText(projectName).click();
+        await expect(page.getByTestId('client_dropdown_search')).toBeVisible();
+        await expect(page.getByRole('button', { name: 'No Project' })).toBeVisible();
         await page.getByText(taskName, { exact: true }).click();
 
         // Scoped to the trigger button: the closing dropdown also contains the name while animating out.
@@ -569,10 +577,32 @@ test.describe('Project Task Dropdown', () => {
         ).toBeVisible();
     });
 
-    test('test that keyboard navigation selects a project', async ({ page, ctx }) => {
+    test('test that a project without tasks cannot be selected', async ({ page, ctx }) => {
+        const projectName = `NoTaskProj ${Math.floor(Math.random() * 100000)}`;
+        await createProjectViaApi(ctx, { name: projectName });
+
+        await goToDashboard(page);
+        await page.waitForLoadState('networkidle');
+
+        await page.getByRole('button', { name: 'No Project' }).click();
+        const projectOption = page.getByRole('option').filter({ hasText: projectName });
+        await expect(projectOption).toContainText('No tasks');
+        await expect(projectOption).toHaveAttribute('aria-disabled', 'true');
+        await projectOption.getByText(projectName).click();
+
+        await expect(projectOption).toBeVisible();
+        await expect(page.getByRole('button', { name: 'No Project' })).toBeVisible();
+    });
+
+    test('test that enter opens the tasks of a project and then selects one', async ({
+        page,
+        ctx,
+    }) => {
         const seed = Math.floor(Math.random() * 100000);
         const projectName = `KbProj ${seed}`;
-        await createProjectViaApi(ctx, { name: projectName });
+        const taskName = `KbEnterTask ${seed}`;
+        const project = await createProjectViaApi(ctx, { name: projectName });
+        await createTaskViaApi(ctx, { name: taskName, project_id: project.id });
 
         await goToDashboard(page);
         await page.waitForLoadState('networkidle');
@@ -582,11 +612,16 @@ test.describe('Project Task Dropdown', () => {
         // On open the search is focused and "No Project" is highlighted.
         await expect(search).toBeFocused();
 
-        // Arrow down from "No Project" to the project, then select it with Enter.
+        // Arrow down from "No Project" to the project, then Enter opens its tasks and
+        // highlights the first one, which the second Enter selects.
         await search.press('ArrowDown');
         await search.press('Enter');
+        await expect(page.locator('[data-task-id]')).toBeVisible();
+        await search.press('Enter');
 
-        await expect(page.getByRole('button', { name: projectName })).toBeVisible();
+        await expect(
+            page.getByRole('button', { name: `${projectName} ${taskName}` })
+        ).toBeVisible();
     });
 
     test('test that search filters the dropdown by project and client name', async ({
@@ -723,10 +758,15 @@ test.describe('Project Task Dropdown', () => {
         ).toBeVisible();
     });
 
-    test('test that pressing space selects the highlighted project', async ({ page, ctx }) => {
+    test('test that pressing space opens the highlighted project and selects a task', async ({
+        page,
+        ctx,
+    }) => {
         const seed = Math.floor(Math.random() * 100000);
         const projectName = `SpaceProj ${seed}`;
-        await createProjectViaApi(ctx, { name: projectName });
+        const taskName = `SpaceTask ${seed}`;
+        const project = await createProjectViaApi(ctx, { name: projectName });
+        await createTaskViaApi(ctx, { name: taskName, project_id: project.id });
 
         await goToDashboard(page);
         await page.waitForLoadState('networkidle');
@@ -735,11 +775,16 @@ test.describe('Project Task Dropdown', () => {
         const search = page.getByTestId('client_dropdown_search');
         await expect(search).toBeFocused();
 
-        // Arrow down from "No Project" to the project, then the space shortcut selects it.
+        // Arrow down from "No Project" to the project, then space works like Enter.
         await search.press('ArrowDown');
         await search.press('Space');
+        await expect(page.locator('[data-task-id]')).toBeVisible();
+        await expect(search).toHaveValue('');
+        await search.press('Space');
 
-        await expect(page.getByRole('button', { name: projectName })).toBeVisible();
+        await expect(
+            page.getByRole('button', { name: `${projectName} ${taskName}` })
+        ).toBeVisible();
     });
 });
 
