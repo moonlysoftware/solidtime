@@ -19,7 +19,7 @@
 ## Branches
 
 - Branch off `dev` and open PRs against `dev`. `dev` goes to `main` through a PR.
-- Production is deployed from `main`.
+- Production is deployed from `main`, staging from `staging`. Merge `dev` into `staging` to test there.
 - Sync by merging `upstream/main` into `dev`. Use a merge commit: never squash or
   rebase a sync, or GitHub keeps reporting the fork as behind.
 

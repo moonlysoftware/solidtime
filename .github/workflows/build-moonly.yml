@@ -8,7 +8,8 @@ name: Build - Moonly
 on:
   push:
     branches:
-      - main
+      - main # production
+      - staging
   pull_request:
     paths:
       - '.github/workflows/build-moonly.yml'
@@ -126,16 +127,18 @@ jobs:
 
       # Coolify does not notice a new image by itself. COOLIFY_WEBHOOK holds the
       # deploy webhook URL of each Coolify resource that runs this image (web,
-      # scheduler, worker), one per line. Both secrets are repository secrets;
+      # scheduler, worker), one per line. All of these are repository secrets;
       # without them the image is still pushed and the deploy is left to hand.
+      # main deploys production and staging deploys staging. Any other branch,
+      # started by hand, only gets an image.
       - name: "Deploy on Coolify"
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')
         env:
-          COOLIFY_WEBHOOK: ${{ secrets.COOLIFY_WEBHOOK }}
+          COOLIFY_WEBHOOK: ${{ (github.ref == 'refs/heads/main' && secrets.COOLIFY_WEBHOOK) || (github.ref == 'refs/heads/staging' && secrets.COOLIFY_WEBHOOK_STAGING) || '' }}
           COOLIFY_DEPLOY_APIKEY: ${{ secrets.COOLIFY_DEPLOY_APIKEY }}
         run: |
           if [ -z "$COOLIFY_WEBHOOK" ] || [ -z "$COOLIFY_DEPLOY_APIKEY" ]; then
-            echo "::notice::COOLIFY_WEBHOOK or COOLIFY_DEPLOY_APIKEY is not set; deploy by hand."
+            echo "::notice::The webhooks for $GITHUB_REF_NAME or COOLIFY_DEPLOY_APIKEY are not set; deploy by hand."
             exit 0
           fi
           failed=0
