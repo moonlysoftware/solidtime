@@ -4,6 +4,7 @@ import type { CreateProjectBody, UpdateProjectBody } from '@/packages/api/src';
 import { getCurrentOrganizationId } from '@/utils/useUser';
 import { useNotificationsStore } from '@/utils/notification';
 import { useQueryClient } from '@tanstack/vue-query';
+import { fetchDefaultTaskSetId } from '@/utils/useTaskSetsQuery';
 
 export const useProjectsStore = defineStore('projects', () => {
     const { handleApiRequestNotifications } = useNotificationsStore();
@@ -14,17 +15,28 @@ export const useProjectsStore = defineStore('projects', () => {
 
         if (organization) {
             const response = await handleApiRequestNotifications(
-                () =>
-                    api.createProject(projectBody, {
-                        params: {
-                            organization: organization,
+                async () =>
+                    api.createProject(
+                        {
+                            ...projectBody,
+                            // Not every form lets the user choose a task set, use the default one then
+                            task_set_id:
+                                projectBody.task_set_id === undefined
+                                    ? await fetchDefaultTaskSetId(queryClient, organization)
+                                    : projectBody.task_set_id,
                         },
-                    }),
+                        {
+                            params: {
+                                organization: organization,
+                            },
+                        }
+                    ),
                 'Project created successfully',
                 'Failed to create project'
             );
 
             queryClient.invalidateQueries({ queryKey: ['projects'] });
+            queryClient.invalidateQueries({ queryKey: ['tasks'] });
             return response['data'];
         }
     }
@@ -44,6 +56,7 @@ export const useProjectsStore = defineStore('projects', () => {
                 'Failed to delete project'
             );
             queryClient.invalidateQueries({ queryKey: ['projects'] });
+            queryClient.invalidateQueries({ queryKey: ['tasks'] });
         }
     }
 

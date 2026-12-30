@@ -6,6 +6,7 @@ import { PlusIcon } from '@heroicons/vue/16/solid';
 import { computed, ref, watch } from 'vue';
 import ProjectCreateModal from '@/packages/ui/src/Project/ProjectCreateModal.vue';
 import ProjectManagerField from '@/Components/Common/Project/ProjectManagerField.vue';
+import ProjectTaskSetField from '@/Components/Common/Project/ProjectTaskSetField.vue';
 import ProjectTableHeading from '@/Components/Common/Project/ProjectTableHeading.vue';
 import ProjectTableRow from '@/Components/Common/Project/ProjectTableRow.vue';
 import Pagination from '@/packages/ui/src/Pagination.vue';
@@ -199,6 +200,7 @@ const gridTemplate = computed(() => {
         :enable-estimated-time="isAllowedToPerformPremiumAction()">
         <template #fields="{ project }">
             <ProjectManagerField v-model="project.project_manager_id" />
+            <ProjectTaskSetField v-model="project.task_set_id" />
         </template>
     </ProjectCreateModal>
     <div class="flow-root max-w-[100vw] overflow-x-auto">

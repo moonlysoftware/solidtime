@@ -8,6 +8,7 @@ import type { Permissions } from '@/types/jetstream';
 import OrganizationBillableRate from '@/Pages/Teams/Partials/OrganizationBillableRate.vue';
 import OrganizationFormatSettings from '@/Pages/Teams/Partials/OrganizationFormatSettings.vue';
 import OrganizationTimeEntrySettings from '@/Pages/Teams/Partials/OrganizationTimeEntrySettings.vue';
+import OrganizationTaskSets from '@/Pages/Teams/Partials/OrganizationTaskSets.vue';
 import OrganizationTrial from '@/Pages/Teams/Partials/OrganizationTrial.vue';
 import { isBillingActivated, isInTrial } from '@/utils/billing';
 import { canManageBilling } from '@/utils/permissions';
@@ -58,6 +59,9 @@ onMounted(async () => {
 
                     <SectionBorder v-if="permissions.canUpdateTeam" />
                     <OrganizationTimeEntrySettings v-if="permissions.canUpdateTeam" />
+
+                    <SectionBorder v-if="permissions.canUpdateTeam" />
+                    <OrganizationTaskSets v-if="permissions.canUpdateTeam" />
 
                     <template v-if="isBillingActivated() && isInTrial() && canManageBilling()">
                         <SectionBorder />

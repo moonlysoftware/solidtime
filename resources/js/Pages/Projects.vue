@@ -21,6 +21,7 @@ import { useOrganizationQuery } from '@/utils/useOrganizationQuery';
 import { isAllowedToPerformPremiumAction } from '@/utils/billing';
 import { useStorage } from '@vueuse/core';
 import { useTableSortState } from '@/utils/useTableSortState';
+import ProjectTaskSetField from '@/Components/Common/Project/ProjectTaskSetField.vue';
 import ProjectManagerField from '@/Components/Common/Project/ProjectManagerField.vue';
 import ProjectManagerFilterBadge from '@/Components/Common/Project/ProjectManagerFilterBadge.vue';
 import ProjectsFilterDropdown from '@/Components/Common/Project/ProjectsFilterDropdown.vue';
@@ -175,6 +176,7 @@ const showBillableRate = computed(() => {
                 @submit="createProject">
                 <template #fields="{ project }">
                     <ProjectManagerField v-model="project.project_manager_id" />
+                    <ProjectTaskSetField v-model="project.task_set_id" />
                 </template>
             </ProjectCreateModal>
         </MainContainer>

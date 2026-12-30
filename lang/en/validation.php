@@ -208,6 +208,10 @@ return [
     'member_team_name_already_exists' => 'A team with the same name already exists in the organization.',
     'client_name_already_exists' => 'A client with the same name already exists in the organization.',
     'task_name_already_exists' => 'A task with the same name already exists in the project.',
+    'task_set_name_already_exists' => 'A task set with the same name already exists in the organization.',
+    'task_set_needs_task' => 'A task set needs at least one task.',
+    'task_set_task_name_required' => 'Every task of a task set needs a name.',
+    'task_set_task_name_already_exists' => 'The names of the tasks in a task set must be unique.',
     'invitation_already_exists' => 'The email has already been invited to the organization. Please wait for the user to accept the invitation or resend the invitation email.',
 
     'entities' => [

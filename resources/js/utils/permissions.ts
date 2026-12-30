@@ -41,6 +41,10 @@ export function canCreateTasks() {
     return currentUserHasPermission('tasks:create');
 }
 
+export function canCreateTasksInAllProjects() {
+    return currentUserHasPermission('tasks:create:all');
+}
+
 export function canUpdateTasks() {
     return currentUserHasPermission('tasks:update');
 }

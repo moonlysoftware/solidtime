@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\V1\Public\ReportController as PublicReportControlle
 use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\TagController;
 use App\Http\Controllers\Api\V1\TaskController;
+use App\Http\Controllers\Api\V1\TaskSetController;
 use App\Http\Controllers\Api\V1\TimeEntryController;
 use App\Http\Controllers\Api\V1\TimeZoneController;
 use App\Http\Controllers\Api\V1\UserController;
@@ -184,6 +185,15 @@ Route::prefix('v1')->name('v1.')->group(static function (): void {
             Route::post('/clients', [ClientController::class, 'store'])->name('store')->middleware('check-organization-blocked');
             Route::put('/clients/{client}', [ClientController::class, 'update'])->name('update')->middleware('check-organization-blocked');
             Route::delete('/clients/{client}', [ClientController::class, 'destroy'])->name('destroy');
+        });
+
+        // Task set routes
+        Route::name('task-sets.')->prefix('/organizations/{organization}')->group(static function (): void {
+            Route::get('/task-sets', [TaskSetController::class, 'index'])->name('index');
+            Route::post('/task-sets', [TaskSetController::class, 'store'])->name('store')->middleware('check-organization-blocked');
+            Route::put('/task-sets/{taskSet}', [TaskSetController::class, 'update'])->name('update')->middleware('check-organization-blocked');
+            Route::delete('/task-sets/{taskSet}', [TaskSetController::class, 'destroy'])->name('destroy');
+            Route::post('/projects/{project}/task-sets/{taskSet}', [TaskSetController::class, 'addToProject'])->name('add-to-project')->middleware('check-organization-blocked');
         });
 
         // Task routes

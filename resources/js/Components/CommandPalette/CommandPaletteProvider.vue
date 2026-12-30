@@ -35,6 +35,7 @@ import TimeEntryCreateModal from '@/packages/ui/src/TimeEntry/TimeEntryCreateMod
 
 // Import dropdowns for active timer selectors
 import ProjectManagerField from '@/Components/Common/Project/ProjectManagerField.vue';
+import ProjectTaskSetField from '@/Components/Common/Project/ProjectTaskSetField.vue';
 import TimeTrackerProjectTaskDropdown from '@/packages/ui/src/TimeTracker/TimeTrackerProjectTaskDropdown.vue';
 import TagDropdown from '@/packages/ui/src/Tag/TagDropdown.vue';
 
@@ -183,6 +184,7 @@ const firstProjectId = computed(() => projects.value[0]?.id ?? '');
         :enable-estimated-time="isAllowedToPerformPremiumAction()">
         <template #fields="{ project }">
             <ProjectManagerField v-model="project.project_manager_id" />
+            <ProjectTaskSetField v-model="project.task_set_id" />
         </template>
     </ProjectCreateModal>
 

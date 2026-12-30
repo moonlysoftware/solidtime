@@ -465,6 +465,7 @@ const ProjectStoreRequest = z
         project_manager_id: z.union([z.string(), z.null()]).optional(),
         estimated_time: z.union([z.number(), z.null()]).optional(),
         is_public: z.boolean().optional(),
+        task_set_id: z.union([z.string(), z.null()]).optional(),
     })
     .passthrough();
 const ProjectUpdateRequest = z
@@ -802,6 +803,56 @@ const TaskResource = z
         updated_at: z.string(),
     })
     .passthrough();
+const TaskCollection = z.array(TaskResource);
+const TaskSetResource = z
+    .object({
+        id: z.string(),
+        name: z.string(),
+        is_default: z.boolean(),
+        tasks: z.array(
+            z
+                .object({ name: z.string(), estimated_time: z.union([z.number(), z.null()]) })
+                .passthrough()
+        ),
+        created_at: z.string(),
+        updated_at: z.string(),
+    })
+    .passthrough();
+const TaskSetCollection = z.array(TaskSetResource);
+const TaskSetStoreRequest = z
+    .object({
+        name: z.string().min(1).max(255),
+        is_default: z.boolean(),
+        tasks: z
+            .array(
+                z
+                    .object({
+                        name: z.string().min(1).max(255),
+                        estimated_time: z.union([z.number(), z.null()]).optional(),
+                    })
+                    .passthrough()
+            )
+            .min(1)
+            .max(100),
+    })
+    .passthrough();
+const TaskSetUpdateRequest = z
+    .object({
+        name: z.string().min(1).max(255),
+        is_default: z.boolean(),
+        tasks: z
+            .array(
+                z
+                    .object({
+                        name: z.string().min(1).max(255),
+                        estimated_time: z.union([z.number(), z.null()]).optional(),
+                    })
+                    .passthrough()
+            )
+            .min(1)
+            .max(100),
+    })
+    .passthrough();
 const TaskStoreRequest = z
     .object({
         name: z.string().min(1).max(255),
@@ -985,6 +1036,11 @@ export const schemas = {
     TagStoreRequest,
     TagUpdateRequest,
     TaskResource,
+    TaskCollection,
+    TaskSetResource,
+    TaskSetCollection,
+    TaskSetStoreRequest,
+    TaskSetUpdateRequest,
     TaskStoreRequest,
     TaskUpdateRequest,
     start,
@@ -4109,6 +4165,252 @@ const endpoints3 = makeApi([
             },
         ],
         response: z.void(),
+        errors: [
+            {
+                status: 401,
+                description: `Unauthenticated`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+            {
+                status: 403,
+                description: `Authorization error`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+            {
+                status: 404,
+                description: `Not found`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+        ],
+    },
+    {
+        method: 'get',
+        path: '/v1/organizations/:organization/task-sets',
+        alias: 'getTaskSets',
+        requestFormat: 'json',
+        parameters: [
+            {
+                name: 'organization',
+                type: 'Path',
+                schema: z.string(),
+            },
+            {
+                name: 'page',
+                type: 'Query',
+                schema: z.number().int().gte(1).lte(2147483647).optional(),
+            },
+        ],
+        response: z
+            .object({
+                data: TaskSetCollection,
+                links: z
+                    .object({
+                        first: z.union([z.string(), z.null()]),
+                        last: z.union([z.string(), z.null()]),
+                        prev: z.union([z.string(), z.null()]),
+                        next: z.union([z.string(), z.null()]),
+                    })
+                    .passthrough(),
+                meta: z
+                    .object({
+                        current_page: z.number().int().gte(1),
+                        from: z.union([z.number(), z.null()]),
+                        last_page: z.number().int().gte(1),
+                        links: z.array(
+                            z
+                                .object({
+                                    url: z.union([z.string(), z.null()]),
+                                    label: z.string(),
+                                    active: z.boolean(),
+                                })
+                                .passthrough()
+                        ),
+                        path: z.union([z.string(), z.null()]),
+                        per_page: z.number().int().gte(0),
+                        to: z.union([z.number(), z.null()]),
+                        total: z.number().int().gte(0),
+                    })
+                    .passthrough(),
+            })
+            .passthrough(),
+        errors: [
+            {
+                status: 401,
+                description: `Unauthenticated`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+            {
+                status: 403,
+                description: `Authorization error`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+            {
+                status: 404,
+                description: `Not found`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+            {
+                status: 422,
+                description: `Validation error`,
+                schema: z
+                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                    .passthrough(),
+            },
+        ],
+    },
+    {
+        method: 'post',
+        path: '/v1/organizations/:organization/task-sets',
+        alias: 'createTaskSet',
+        requestFormat: 'json',
+        parameters: [
+            {
+                name: 'body',
+                type: 'Body',
+                schema: TaskSetStoreRequest,
+            },
+            {
+                name: 'organization',
+                type: 'Path',
+                schema: z.string(),
+            },
+        ],
+        response: z.object({ data: TaskSetResource }).passthrough(),
+        errors: [
+            {
+                status: 401,
+                description: `Unauthenticated`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+            {
+                status: 403,
+                description: `Authorization error`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+            {
+                status: 404,
+                description: `Not found`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+            {
+                status: 422,
+                description: `Validation error`,
+                schema: z
+                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                    .passthrough(),
+            },
+        ],
+    },
+    {
+        method: 'put',
+        path: '/v1/organizations/:organization/task-sets/:taskSet',
+        alias: 'updateTaskSet',
+        description: `Does not change tasks that were already added to projects.`,
+        requestFormat: 'json',
+        parameters: [
+            {
+                name: 'body',
+                type: 'Body',
+                schema: TaskSetUpdateRequest,
+            },
+            {
+                name: 'organization',
+                type: 'Path',
+                schema: z.string(),
+            },
+            {
+                name: 'taskSet',
+                type: 'Path',
+                schema: z.string(),
+            },
+        ],
+        response: z.object({ data: TaskSetResource }).passthrough(),
+        errors: [
+            {
+                status: 401,
+                description: `Unauthenticated`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+            {
+                status: 403,
+                description: `Authorization error`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+            {
+                status: 404,
+                description: `Not found`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+            {
+                status: 422,
+                description: `Validation error`,
+                schema: z
+                    .object({ message: z.string(), errors: z.record(z.array(z.string())) })
+                    .passthrough(),
+            },
+        ],
+    },
+    {
+        method: 'delete',
+        path: '/v1/organizations/:organization/task-sets/:taskSet',
+        alias: 'deleteTaskSet',
+        description: `Does not change tasks that were already added to projects.`,
+        requestFormat: 'json',
+        parameters: [
+            {
+                name: 'organization',
+                type: 'Path',
+                schema: z.string(),
+            },
+            {
+                name: 'taskSet',
+                type: 'Path',
+                schema: z.string(),
+            },
+        ],
+        response: z.void(),
+        errors: [
+            {
+                status: 401,
+                description: `Unauthenticated`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+            {
+                status: 403,
+                description: `Authorization error`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+            {
+                status: 404,
+                description: `Not found`,
+                schema: z.object({ message: z.string() }).passthrough(),
+            },
+        ],
+    },
+    {
+        method: 'post',
+        path: '/v1/organizations/:organization/projects/:project/task-sets/:taskSet',
+        alias: 'addTaskSetToProject',
+        description: `Skips tasks with a name that the project already has. Returns the created tasks.`,
+        requestFormat: 'json',
+        parameters: [
+            {
+                name: 'organization',
+                type: 'Path',
+                schema: z.string(),
+            },
+            {
+                name: 'project',
+                type: 'Path',
+                schema: z.string(),
+            },
+            {
+                name: 'taskSet',
+                type: 'Path',
+                schema: z.string(),
+            },
+        ],
+        response: z.object({ data: TaskCollection }).passthrough(),
         errors: [
             {
                 status: 401,
