@@ -288,6 +288,7 @@ async function createTag(name: string) {
                 <TaskMultiselectDropdown
                     v-if="shownFilters.has('tasks')"
                     v-model="selectedTasks"
+                    :project-ids="selectedProjects"
                     data-filter="tasks"
                     @submit="emit('submit')">
                     <template #trigger>
