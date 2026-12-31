@@ -900,3 +900,76 @@ test.describe('Typed date range', () => {
         await expect(endDate).toHaveValue('07-11-2025');
     });
 });
+
+// ──────────────────────────────────────────────────
+// Columns
+// ──────────────────────────────────────────────────
+
+test('test that detailed view shows the project and task in their own columns', async ({
+    page,
+    ctx,
+}) => {
+    const suffix = Math.floor(Math.random() * 10000);
+    const client = await createClientViaApi(ctx, { name: `Column Client ${suffix}` });
+    const project = await createProjectViaApi(ctx, {
+        name: `Column Project ${suffix}`,
+        client_id: client.id,
+    });
+    const task = await createTaskViaApi(ctx, {
+        name: `Column Task ${suffix}`,
+        project_id: project.id,
+    });
+    const otherTask = await createTaskViaApi(ctx, {
+        name: `Other Task ${suffix}`,
+        project_id: project.id,
+    });
+    await createTimeEntryViaApi(ctx, {
+        description: 'Entry with a task',
+        duration: '1h',
+        projectId: project.id,
+        taskId: task.id,
+    });
+    await createBareTimeEntryViaApi(ctx, 'Entry without a project', '30min');
+
+    await goToReportingDetailed(page);
+
+    const table = page.getByRole('table', { name: 'Time entries' });
+    await expect(table.getByRole('columnheader', { name: 'Project' })).toBeVisible();
+    const headings = await table.getByRole('columnheader').allInnerTexts();
+    const projectColumn = headings.indexOf('Project');
+    const taskColumn = headings.indexOf('Task');
+    expect(projectColumn).toBeGreaterThan(-1);
+    expect(taskColumn).toBeGreaterThan(-1);
+
+    const row = page.getByTestId('time_entry_row').filter({ hasText: project.name });
+    await expect(row.getByRole('cell').nth(projectColumn)).toContainText(client.name);
+    await expect(row.getByRole('cell').nth(projectColumn)).not.toContainText(task.name);
+    await expect(row.getByRole('cell').nth(taskColumn)).toHaveText(task.name);
+
+    // The columns of every row start at the same position
+    const bareRow = page.getByTestId('time_entry_row').filter({ hasText: 'No Project' });
+    const box = await row.getByRole('cell').nth(taskColumn).boundingBox();
+    const bareBox = await bareRow.getByRole('cell').nth(taskColumn).boundingBox();
+    expect(box!.x).toBe(bareBox!.x);
+
+    // The task can be changed from its own column
+    await row.getByRole('cell').nth(taskColumn).getByRole('button').click();
+    await page.locator(`[data-project-id="${project.id}"]`).click();
+    await Promise.all([
+        page.waitForResponse(
+            (response) =>
+                response.url().includes('/time-entries/') && response.request().method() === 'PUT'
+        ),
+        page.locator(`[data-task-id="${otherTask.id}"]`).click(),
+    ]);
+    await expect(row.getByRole('cell').nth(taskColumn)).toHaveText(otherTask.name);
+});
+
+test('test that detailed view keeps the compact rows on small screens', async ({ page, ctx }) => {
+    await createBareTimeEntryViaApi(ctx, 'Compact entry', '1h');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await goToReportingDetailed(page);
+
+    await expect(page.getByTestId('time_entry_row')).toHaveCount(1);
+    await expect(page.getByRole('table', { name: 'Time entries' })).toHaveCount(0);
+});

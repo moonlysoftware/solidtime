@@ -30,7 +30,7 @@ import {
 } from '@/packages/api/src';
 import { useTagsQuery } from '@/utils/useTagsQuery';
 import { useTagsStore } from '@/utils/useTags';
-import { useSessionStorage } from '@vueuse/core';
+import { useMediaQuery, useSessionStorage } from '@vueuse/core';
 import TimeEntryRow from '@/packages/ui/src/TimeEntry/TimeEntryRow.vue';
 import { useCurrentTimeEntryStore } from '@/utils/useCurrentTimeEntry';
 import { useProjectsQuery } from '@/utils/useProjectsQuery';
@@ -50,6 +50,8 @@ import TimeEntryMassActionRow from '@/packages/ui/src/TimeEntry/TimeEntryMassAct
 import { isAllowedToPerformPremiumAction } from '@/utils/billing';
 import { canCreateProjects, canViewAllTimeEntries } from '@/utils/permissions';
 import ReportingExportModal from '@/Components/Common/Reporting/ReportingExportModal.vue';
+import ReportingDetailedTable from '@/Components/Common/Reporting/ReportingDetailedTable.vue';
+import ReportingDetailedTableRow from '@/Components/Common/Reporting/ReportingDetailedTableRow.vue';
 import ReportingFilterBar from '@/Components/Common/Reporting/ReportingFilterBar.vue';
 import { useTimeEntriesReportQuery } from '@/utils/useTimeEntriesReportQuery';
 import { useReportingFilters } from '@/utils/useReportingFilters';
@@ -86,6 +88,9 @@ const initialTask = new URLSearchParams(window.location.search).get('task');
 const selectedTasks = initialTask ? ref([initialTask]) : savedTasks;
 
 const { members } = useMembersQuery();
+// Smaller screens have no room for all columns, and keep the compact rows.
+const showColumns = useMediaQuery('(min-width: 1280px)');
+const showMemberColumn = computed(() => members.value.length > 0);
 const { organization } = useOrganizationQuery(getCurrentOrganizationId()!);
 const pageLimit = 15;
 
@@ -381,8 +386,12 @@ async function downloadExport(format: ExportFormat) {
             @select-all="selectedTimeEntries = [...timeEntries]"
             @unselect-all="selectedTimeEntries = []"></TimeEntryMassActionRow>
         <div class="w-full relative @container">
-            <div v-for="entry in timeEntries" :key="entry.id">
-                <TimeEntryRow
+            <ReportingDetailedTable
+                v-if="showColumns && timeEntries.length > 0"
+                :show-member="showMemberColumn">
+                <ReportingDetailedTableRow
+                    v-for="entry in timeEntries"
+                    :key="entry.id"
                     :selected="selectedTimeEntries.some((item) => item.id === entry.id)"
                     :can-create-project="canCreateProjects()"
                     :create-client
@@ -400,17 +409,47 @@ async function downloadExport(format: ExportFormat) {
                     :organization-billable-rate="organization?.billable_rate ?? null"
                     :duplicate-time-entry="() => createTimeEntry(entry)"
                     :members="members"
-                    is-report
-                    show-date
-                    show-member
+                    :show-member="showMemberColumn"
                     :time-entry="entry"
                     @selected="selectedTimeEntries.push(entry)"
                     @unselected="
                         selectedTimeEntries = selectedTimeEntries.filter(
                             (item) => item.id !== entry.id
                         )
-                    "></TimeEntryRow>
-            </div>
+                    "></ReportingDetailedTableRow>
+            </ReportingDetailedTable>
+            <template v-else>
+                <div v-for="entry in timeEntries" :key="entry.id">
+                    <TimeEntryRow
+                        :selected="selectedTimeEntries.some((item) => item.id === entry.id)"
+                        :can-create-project="canCreateProjects()"
+                        :create-client
+                        :create-project
+                        :enable-estimated-time="isAllowedToPerformPremiumAction()"
+                        :projects="projects"
+                        :tasks="tasks"
+                        :tags="tags"
+                        :clients
+                        :create-tag
+                        :update-time-entry
+                        :on-start-stop-click="() => startTimeEntryFromExisting(entry)"
+                        :delete-time-entry="() => deleteTimeEntries([entry])"
+                        :currency="getOrganizationCurrencyString()"
+                        :organization-billable-rate="organization?.billable_rate ?? null"
+                        :duplicate-time-entry="() => createTimeEntry(entry)"
+                        :members="members"
+                        is-report
+                        show-date
+                        show-member
+                        :time-entry="entry"
+                        @selected="selectedTimeEntries.push(entry)"
+                        @unselected="
+                            selectedTimeEntries = selectedTimeEntries.filter(
+                                (item) => item.id !== entry.id
+                            )
+                        "></TimeEntryRow>
+                </div>
+            </template>
             <div v-if="timeEntries.length === 0">
                 <div class="text-center pt-12">
                     <ClockIcon class="w-8 text-icon-default inline pb-2"></ClockIcon>
